@@ -13,6 +13,7 @@ import string
 from datetime import datetime
 import os
 import ssl
+import time
 
 # Le serveur est dans code/server/, les fichiers web sont dans code/
 app = Flask(__name__, static_folder='..', static_url_path='')
@@ -138,6 +139,80 @@ def health():
     """Simple healthcheck endpoint for cloud providers."""
     return {"status": "ok", "time": datetime.utcnow().isoformat() + "Z"}
 
+
+# --- Identité persistante et reconnexion ---
+# Chaque téléphone a un player_id stable (localStorage). Le sid Socket.IO
+# change à chaque reconnexion, le player_id non : c'est lui qui identifie
+# un participant et le host.
+RECONNECT_GRACE = 180   # secondes avant de retirer un participant absent
+HOST_TRANSFER_AFTER = 25  # secondes d'absence du host avant transfert
+
+def _participant_by_sid(session, sid):
+    return next((p for p in session['participants'] if p['id'] == sid), None)
+
+def _participant_by_pid(session, pid):
+    if not pid:
+        return None
+    return next((p for p in session['participants'] if p.get('pid') == pid), None)
+
+def _is_host(session, sid):
+    participant = _participant_by_sid(session, sid)
+    return bool(participant and participant.get('pid') == session.get('host_pid'))
+
+def _public_participants(session):
+    return [{
+        'id': p['id'], 'pid': p.get('pid'), 'name': p['name'],
+        'is_host': p.get('pid') == session.get('host_pid'),
+        'connected': p.get('connected', True),
+    } for p in session['participants']]
+
+def _emit_participants(code, session, event='participant_joined'):
+    socketio.emit(event, {'participants': _public_participants(session)}, room=code)
+
+def _maybe_transfer_host(code):
+    """Si le host est absent depuis un moment, le premier connecté prend le relais."""
+    socketio.sleep(HOST_TRANSFER_AFTER)
+    session = sessions.get(code)
+    if not session:
+        return
+    host = _participant_by_pid(session, session.get('host_pid'))
+    if host and host.get('connected'):
+        return
+    if host and time.time() - host.get('last_seen', 0) < HOST_TRANSFER_AFTER:
+        return
+    candidate = next((p for p in session['participants'] if p.get('connected')), None)
+    if not candidate:
+        return
+    session['host_pid'] = candidate.get('pid')
+    session['host'] = candidate['id']
+    session['host_name'] = candidate['name']
+    socketio.emit('host_changed', {
+        'host_pid': session['host_pid'],
+        'host_name': candidate['name'],
+        'participants': _public_participants(session),
+    }, room=code)
+    broadcast_active_sessions()
+    print(f'Session {code}: host transféré à {candidate["name"]}')
+
+def _cleanup_disconnected(code, pid, disconnected_at):
+    """Retire un participant absent depuis trop longtemps."""
+    socketio.sleep(RECONNECT_GRACE)
+    session = sessions.get(code)
+    if not session:
+        return
+    participant = _participant_by_pid(session, pid)
+    if not participant or participant.get('connected'):
+        return
+    if participant.get('last_seen', 0) > disconnected_at:
+        return
+    session['participants'] = [p for p in session['participants'] if p.get('pid') != pid]
+    if not session['participants']:
+        del sessions[code]
+        print(f'Session {code} supprimée (plus personne)')
+    else:
+        _emit_participants(code, session, 'participant_left')
+    broadcast_active_sessions()
+
 @socketio.on('connect')
 def handle_connect():
     """Connexion d'un client"""
@@ -146,40 +221,35 @@ def handle_connect():
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    """Déconnexion d'un client"""
+    """Déconnexion : on garde la place du participant pendant un délai de grâce."""
     sid = request.sid
     print(f'Client déconnecté: {sid}')
-    
-    # Retirer le participant de toutes les sessions
-    changed = False
     for code, session in list(sessions.items()):
-        # Si c'est le host qui se déconnecte, supprimer la session
-        if session['host'] == sid:
-            socketio.emit('session_closed', {'code': code}, room=code)
-            del sessions[code]
-            print(f'Session {code} fermée (host déconnecté)')
-            changed = True
-        else:
-            # Retirer le participant
-            session['participants'] = [p for p in session['participants'] if p['id'] != sid]
-            socketio.emit('participant_left', {
-                'participants': session['participants']
-            }, room=code)
-            changed = True
-    if changed:
-        broadcast_active_sessions()
+        participant = _participant_by_sid(session, sid)
+        if not participant:
+            continue
+        participant['connected'] = False
+        participant['last_seen'] = time.time()
+        _emit_participants(code, session, 'participant_left')
+        socketio.start_background_task(_cleanup_disconnected, code, participant.get('pid'), participant['last_seen'])
+        if participant.get('pid') == session.get('host_pid'):
+            socketio.start_background_task(_maybe_transfer_host, code)
+    broadcast_active_sessions()
 
 @socketio.on('create_session')
 def handle_create_session(data):
     """Créer une nouvelle session (Host)"""
     code = generate_code()
-    host_name = data.get('host_name', data.get('name', 'Host'))  # Fix: chercher host_name
-    
+    host_name = data.get('host_name', data.get('name', 'Host'))
+    player_id = data.get('player_id') or request.sid
+
     sessions[code] = {
         'host': request.sid,
+        'host_pid': player_id,
         'host_name': host_name,
         'objective': '',
-        'participants': [{'id': request.sid, 'name': host_name, 'is_host': True}],
+        'participants': [{'id': request.sid, 'pid': player_id, 'name': host_name,
+                          'is_host': True, 'connected': True, 'last_seen': time.time()}],
         'spinning': False,
         'result': None,
         'created_at': datetime.utcnow().isoformat() + 'Z'
@@ -206,29 +276,66 @@ def handle_join_session(data):
         return
     
     session = sessions[code]
-    
-    # Vérifier si déjà dans la session
-    existing = next((p for p in session['participants'] if p['id'] == request.sid), None)
+    player_id = data.get('player_id') or request.sid
+
+    existing = _participant_by_pid(session, player_id) or _participant_by_sid(session, request.sid)
     if existing:
+        existing['id'] = request.sid
+        existing['pid'] = player_id
         existing['name'] = name
+        existing['connected'] = True
+        existing['last_seen'] = time.time()
     else:
-        session['participants'].append({'id': request.sid, 'name': name, 'is_host': False})
-    
+        session['participants'].append({'id': request.sid, 'pid': player_id, 'name': name,
+                                        'is_host': False, 'connected': True, 'last_seen': time.time()})
+
     join_room(code)
-    
+
     emit('session_joined', {
         'code': code,
         'objective': session['objective'],
-        'participants': session['participants']
+        'is_host': player_id == session.get('host_pid'),
+        'participants': _public_participants(session)
     })
-    
-    # Notifier tous les participants
-    socketio.emit('participant_joined', {
-        'participants': session['participants']
-    }, room=code)
+
+    _emit_participants(code, session)
     
     print(f'{name} a rejoint la session {code}')
     broadcast_active_sessions()
+
+
+@socketio.on('rejoin_session')
+def handle_rejoin_session(data):
+    """Retrouver sa place après un rafraîchissement ou une coupure."""
+    code = (data.get('code') or '').strip()
+    player_id = data.get('player_id')
+    session = sessions.get(code)
+    participant = _participant_by_pid(session, player_id) if session else None
+    if not session or not participant:
+        emit('session_gone', {'code': code})
+        return
+    participant['id'] = request.sid
+    participant['connected'] = True
+    participant['last_seen'] = time.time()
+    if participant.get('pid') == session.get('host_pid'):
+        session['host'] = request.sid
+    join_room(code)
+    last_result = None
+    if session.get('result') and not session.get('spinning') and time.time() - session.get('result_at', 0) < 120:
+        last_result = {
+            'winner': session['result'],
+            'is_winner': session.get('winner_id') == player_id,
+        }
+    emit('session_restored', {
+        'code': code,
+        'objective': session['objective'],
+        'is_host': player_id == session.get('host_pid'),
+        'participants': _public_participants(session),
+        'last_result': last_result,
+    })
+    _emit_participants(code, session)
+    broadcast_active_sessions()
+    print(f'{participant["name"]} a retrouvé la session {code}')
 
 @socketio.on('update_objective')
 def handle_update_objective(data):
@@ -241,7 +348,7 @@ def handle_update_objective(data):
     
     session = sessions[code]
     
-    if request.sid != session['host']:
+    if not _is_host(session, request.sid):
         emit('error', {'message': 'Seul le host peut modifier l\'objectif'})
         return
     
@@ -259,18 +366,19 @@ def _broadcast_wheel_result(code, session):
     if not session.get('spinning'):
         return
     session['spinning'] = False
+    session['result_at'] = time.time()
     winner_name = session.get('result')
     for participant in session['participants']:
         socketio.emit('wheel_result', {
             'winner': winner_name,
-            'is_winner': participant['id'] == session.get('winner_id')
+            'is_winner': participant.get('pid') == session.get('winner_id')
         }, room=participant['id'])
     print(f'Gagnant de la session {code}: {winner_name}')
     broadcast_active_sessions()
 
 def _auto_wheel_result(code, spin_id):
     """Résultat automatique du serveur, sans dépendre du client host."""
-    socketio.sleep(5.6)
+    socketio.sleep(8.4)
     session = sessions.get(code)
     if session and session.get('spin_id') == spin_id:
         _broadcast_wheel_result(code, session)
@@ -285,7 +393,7 @@ def handle_spin_wheel(data):
     
     session = sessions[code]
     
-    if request.sid != session['host']:
+    if not _is_host(session, request.sid):
         emit('error', {'message': 'Seul le host peut lancer la roue'})
         return
     
@@ -301,16 +409,17 @@ def handle_spin_wheel(data):
     # s'arrêtent ainsi sur la même personne, sur tous les écrans.
     winner_index = random.randrange(len(session['participants']))
     winner = session['participants'][winner_index]
-    session['winner_id'] = winner['id']
+    session['winner_id'] = winner.get('pid')
     session['result'] = winner['name']
 
     # Notifier tous que la roue commence à tourner
     socketio.emit('wheel_spinning', {
-        'participants': session['participants'],
+        'participants': _public_participants(session),
         'objective': session['objective'],
         'winner_index': winner_index,
         'winner': winner['name'],
-        'winner_id': winner['id']
+        'winner_id': winner.get('pid'),
+        'countdown_ms': 3000
     }, room=code)
 
     # Le serveur envoie lui-même le résultat à la fin de l'animation
@@ -331,9 +440,9 @@ def handle_wheel_result(data):
     
     session = sessions[code]
     
-    if request.sid != session['host']:
+    if not _is_host(session, request.sid):
         return
-    
+
     _broadcast_wheel_result(code, session)
 
 @socketio.on('leave_session')
@@ -343,17 +452,26 @@ def handle_leave_session(data):
     if not code or code not in sessions:
         return
     session = sessions[code]
-    # Si le host quitte, fermer la session
-    if request.sid == session['host']:
-        socketio.emit('session_closed', {'code': code}, room=code)
+    participant = _participant_by_sid(session, request.sid)
+    was_host = bool(participant and participant.get('pid') == session.get('host_pid'))
+    session['participants'] = [p for p in session['participants'] if p['id'] != request.sid]
+    leave_room(code)
+    if not session['participants']:
         del sessions[code]
-        print(f'Session {code} fermée (host a quitté)')
-    else:
-        session['participants'] = [p for p in session['participants'] if p['id'] != request.sid]
-        socketio.emit('participant_left', {
-            'participants': session['participants']
+        print(f'Session {code} fermée (plus personne)')
+    elif was_host:
+        candidate = next((p for p in session['participants'] if p.get('connected')), session['participants'][0])
+        session['host_pid'] = candidate.get('pid')
+        session['host'] = candidate['id']
+        session['host_name'] = candidate['name']
+        socketio.emit('host_changed', {
+            'host_pid': session['host_pid'],
+            'host_name': candidate['name'],
+            'participants': _public_participants(session),
         }, room=code)
-        print(f'Un participant a quitté la session {code}')
+        print(f'Session {code}: host parti, relais pris par {candidate["name"]}')
+    else:
+        _emit_participants(code, session, 'participant_left')
     broadcast_active_sessions()
 
 def sessions_summary():

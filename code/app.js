@@ -22,6 +22,37 @@
   // Etat
   let names = [];
   let angle = 0; // radians
+  let audioCtx = null;
+  function ensureAudio(){
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }catch(e){}
+  }
+  function playTick(){
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    try{
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square'; osc.frequency.value = 1400;
+      gain.gain.setValueAtTime(0.045, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.035);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+    }catch(e){}
+  }
+  function playBeep(final){
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    try{
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = final ? 880 : 440;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (final ? 0.35 : 0.18));
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + (final ? 0.4 : 0.22));
+    }catch(e){}
+  }
   let spinning = false;
   let deviceRatio = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -178,6 +209,7 @@
       return;
     }
     spinning = true;
+    ensureAudio();
     els.spinBtn.disabled = true;
     els.resultCard.classList.add('hidden');
 
@@ -198,19 +230,44 @@
     const delta = extra + ((finalAngle - startAngle) % (Math.PI*2));
     const totalAngle = startAngle + delta;
 
-    const start = performance.now();
-    const end = start + duration*1000;
+    const start = performance.now() + 3000;
+    let countdown = 3;
+    flashStatus('Prêts ? 3');
+    playBeep(false);
+    if (navigator.vibrate) navigator.vibrate(30);
+    const countdownTimer = setInterval(() => {
+      countdown -= 1;
+      if (countdown <= 0) {
+        clearInterval(countdownTimer);
+        flashStatus('La roue tourne…');
+        playBeep(true);
+        if (navigator.vibrate) navigator.vibrate(80);
+      } else {
+        flashStatus('Prêts ? ' + countdown);
+        playBeep(false);
+        if (navigator.vibrate) navigator.vibrate(30);
+      }
+    }, 1000);
 
     function easeOutCubic(t){ return 1 - Math.pow(1-t, 3); }
 
+    let lastSegment = -1;
     const tick = (now)=>{
-      const p = Math.min(1, (now - start) / (duration*1000));
+      const p = Math.max(0, Math.min(1, (now - start) / (duration*1000)));
       const eased = easeOutCubic(p);
       angle = startAngle + eased * delta;
       draw();
+      if (now >= start) {
+        const segment = Math.floor((((-Math.PI/2) - angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) / slice);
+        if (segment !== lastSegment) {
+          if (lastSegment !== -1) playTick();
+          lastSegment = segment;
+        }
+      }
       if (p < 1){ requestAnimationFrame(tick); }
       else {
         spinning = false;
+        if (navigator.vibrate) navigator.vibrate(90);
         els.spinBtn.disabled = false;
         angle = totalAngle % (Math.PI*2);
         const idx = pickIndex(angle);

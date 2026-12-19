@@ -94,6 +94,10 @@
           <p class="code-label">Code de session</p>
           <div id="sessionCode" class="session-code">------</div>
           <p class="code-help">Partage ce code avec tes amis, ou envoie-leur le lien d'invitation.</p>
+          <div class="qr-wrap">
+            <div id="inviteQr" class="qr-box" aria-label="QR code du lien d'invitation"></div>
+            <p class="qr-caption">Scanne pour rejoindre</p>
+          </div>
           <div class="invite-actions">
             <button id="copyInviteBtn" class="btn btn-white">Copier le lien d'invitation</button>
             <button id="shareInviteBtn" class="btn btn-glass">Partager</button>
@@ -240,6 +244,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="multiplayer-page.js"></script>
   <script src="pwa.js"></script>
 </body>

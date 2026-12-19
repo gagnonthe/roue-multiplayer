@@ -804,3 +804,30 @@ a.tab-btn { text-decoration: none; }
   .solo-layout { grid-template-columns: 1fr; }
   .solo-wheel-card { position: static; order: -1; }
 }
+
+/* Compte à rebours, QR code, participant absent */
+.wheel-frame.is-countdown canvas { filter: saturate(0.55) brightness(0.75); }
+.countdown-badge {
+  position: absolute; inset: 0; display: grid; place-items: center; z-index: 4;
+  font-size: clamp(6rem, 26vw, 10rem); font-weight: 950; color: #f6f1e7;
+  text-shadow: 6px 6px 0 #ff4d2e; pointer-events: none;
+}
+.countdown-badge.pop { animation: countdown-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes countdown-pop {
+  0% { transform: scale(1.7) rotate(-4deg); opacity: 0; }
+  25% { transform: scale(1) rotate(0); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: scale(0.92); opacity: 0.25; }
+}
+.qr-wrap { display: grid; justify-items: center; gap: 0.55rem; margin-top: 1.3rem; }
+.qr-box {
+  width: 172px; height: 172px; display: grid; place-items: center;
+  background: #fff; border: 3px solid #16130e; border-radius: 0.9rem;
+  box-shadow: 5px 5px 0 #16130e; padding: 12px;
+}
+.qr-box img, .qr-box canvas { display: block; }
+.qr-caption {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem; font-weight: 850; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.participant-chip.is-away { opacity: 0.45; filter: grayscale(0.8); }

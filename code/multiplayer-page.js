@@ -14,6 +14,24 @@ let lastParticipantCount = 0;
 let resultShown = false;
 let pendingWinnerId = null;
 
+const playerId = (() => {
+  try {
+    let id = localStorage.getItem('rouePlayerId');
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(16).slice(2));
+      localStorage.setItem('rouePlayerId', id);
+    }
+    return id;
+  } catch (e) { return 'p' + Math.random().toString(16).slice(2); }
+})();
+
+function saveSession(code) {
+  try { localStorage.setItem('roueSessionCode', code); } catch (e) {}
+}
+function clearSavedSession() {
+  try { localStorage.removeItem('roueSessionCode'); } catch (e) {}
+}
+
 function rememberName(name) {
   playerName = name;
   try { localStorage.setItem('rouePlayerName', name); } catch (e) {}
@@ -64,6 +82,11 @@ function connectToServer() {
     // Cacher le lien d'aide si connexion OK
     const helpLink = document.getElementById('helpLink');
     if (helpLink) helpLink.classList.add('hidden');
+    // Retrouver sa session après un rafraîchissement ou une coupure
+    try {
+      const savedCode = localStorage.getItem('roueSessionCode');
+      if (savedCode) socket.emit('rejoin_session', { code: savedCode, player_id: playerId });
+    } catch (e) {}
   });
 
   socket.on('disconnect', () => {
@@ -88,14 +111,67 @@ function connectToServer() {
     console.log('Session créée:', data);
     currentSessionCode = data.code;
     isHost = true;
+    saveSession(data.code);
     showHostScreen(data.code);
+    renderInviteQr();
   });
 
   socket.on('session_joined', (data) => {
     console.log('Session rejointe:', data);
     currentSessionCode = data.code;
-    isHost = false;
-    showParticipantScreen(data);
+    isHost = !!data.is_host;
+    saveSession(data.code);
+    if (isHost) {
+      showHostScreen(data.code);
+      updateParticipantLists(data.participants);
+      const objectiveInput = document.getElementById('multiObjective');
+      if (objectiveInput) objectiveInput.value = data.objective || '';
+      renderInviteQr();
+    } else {
+      showParticipantScreen(data);
+    }
+  });
+
+  socket.on('session_restored', (data) => {
+    console.log('Session retrouvée:', data);
+    currentSessionCode = data.code;
+    isHost = !!data.is_host;
+    saveSession(data.code);
+    if (isHost) {
+      showHostScreen(data.code);
+      updateParticipantLists(data.participants);
+      const objectiveInput = document.getElementById('multiObjective');
+      if (objectiveInput) objectiveInput.value = data.objective || '';
+      renderInviteQr();
+    } else {
+      showParticipantScreen(data);
+    }
+    if (data.last_result && !resultShown) {
+      resultShown = true;
+      showFinalNameOverlay(data.last_result.winner, data.last_result.is_winner);
+    }
+  });
+
+  socket.on('session_gone', () => {
+    clearSavedSession();
+    if (currentSessionCode) {
+      currentSessionCode = null;
+      isHost = false;
+      showChoiceScreen();
+    }
+  });
+
+  socket.on('host_changed', (data) => {
+    console.log('Nouveau host:', data);
+    const wasHost = isHost;
+    isHost = data.host_pid === playerId;
+    updateParticipantLists(data.participants);
+    if (isHost && !wasHost && currentSessionCode) {
+      showHostScreen(currentSessionCode);
+      renderInviteQr();
+    } else if (!isHost && wasHost && currentSessionCode) {
+      showParticipantScreen({ code: currentSessionCode, objective: document.getElementById('multiObjective')?.value || '', participants: data.participants });
+    }
   });
 
   socket.on('participant_joined', (data) => {
@@ -121,7 +197,7 @@ function connectToServer() {
     const launchBtn = document.getElementById('launchWheelBtn');
     if (launchBtn) launchBtn.disabled = true;
     pendingWinnerId = data.winner_id || null;
-    showWheel(data.participants, data.objective, data.winner_index);
+    showWheel(data.participants, data.objective, data.winner_index, data.countdown_ms || 0);
   });
 
   socket.on('wheel_result', (data) => {
@@ -257,11 +333,11 @@ function updateParticipantLists(participants) {
 
   const avatarColors = ['#ec4899', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16'];
   const html = participants.map((p, i) => `
-    <div class="participant-chip">
+    <div class="participant-chip${p.connected === false ? ' is-away' : ''}">
       <span class="participant-avatar" style="background:${avatarColors[i % avatarColors.length]}">${escapeHtml((p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
       <span class="min-w-0">
         <span class="participant-name">${escapeHtml(p.name)}</span>
-        <span class="participant-role">${p.is_host ? 'HOST' : 'Joueur'}</span>
+        <span class="participant-role">${p.connected === false ? 'Déconnecté…' : (p.is_host ? 'HOST' : 'Joueur')}</span>
       </span>
     </div>
   `).join('');
@@ -294,7 +370,7 @@ document.getElementById('createSessionBtn')?.addEventListener('click', () => {
     return;
   }
   rememberName(name);
-  socket.emit('create_session', { host_name: name });
+  socket.emit('create_session', { host_name: name, player_id: playerId });
 });
 
 // === Rejoindre session ===
@@ -312,7 +388,7 @@ document.getElementById('joinSessionBtn')?.addEventListener('click', () => {
   }
   
   rememberName(name);
-  socket.emit('join_session', { code: code, participant_name: name });
+  socket.emit('join_session', { code: code, participant_name: name, player_id: playerId });
 });
 
 // === Mise à jour objectif ===
@@ -335,6 +411,7 @@ document.getElementById('launchWheelBtn')?.addEventListener('click', () => {
 
 // === Quitter session ===
 function leaveSession() {
+  clearSavedSession();
   if (currentSessionCode) {
     socket.emit('leave_session', { code: currentSessionCode });
   }
@@ -344,8 +421,49 @@ function leaveSession() {
 document.getElementById('leaveSessionBtn')?.addEventListener('click', leaveSession);
 document.getElementById('leaveSessionBtn2')?.addEventListener('click', leaveSession);
 
+
+// === Sons de la roue ===
+let audioCtx = null;
+function ensureAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', ensureAudio, { passive: true });
+
+function playTick() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 1400;
+    gain.gain.setValueAtTime(0.045, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.035);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.04);
+  } catch (e) {}
+}
+
+function playCountdownBeep(final) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = final ? 880 : 440;
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (final ? 0.35 : 0.18));
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + (final ? 0.4 : 0.22));
+  } catch (e) {}
+}
+
 // === Affichage de la roue ===
-function showWheel(participants, objective, winnerIndex) {
+function showWheel(participants, objective, winnerIndex, countdownMs) {
   resultShown = false;
   const wheelContainer = document.getElementById('wheelContainer');
   wheelContainer.classList.remove('hidden');
@@ -357,12 +475,12 @@ function showWheel(participants, objective, winnerIndex) {
   wheelContainer.innerHTML = `
     <button id="backFromWheelBtn" class="wheel-back">⬅️ Retour</button>
     <div class="wheel-stage">
-      ${objective ? `<p class="wheel-objective">🎯 ${escapeHtml(objective)}</p>` : ''}
+      ${objective ? `<p class="wheel-objective">Objectif : ${escapeHtml(objective)}</p>` : ''}
       <div class="wheel-frame">
         <canvas id="wheelCanvas"></canvas>
         <div class="wheel-pointer" aria-hidden="true"></div>
       </div>
-      <p class="wheel-status">La roue tourne…</p>
+      <p class="wheel-status" id="wheelStatus">La roue tourne…</p>
     </div>
   `;
 
@@ -370,10 +488,43 @@ function showWheel(participants, objective, winnerIndex) {
     resetAfterSpin();
   });
 
-  // Lancer l'animation
+  // Compte à rebours synchronisé, puis animation
+  const delay = Math.max(0, countdownMs || 0);
+  if (delay > 0) {
+    const status = document.getElementById('wheelStatus');
+    const frame = wheelContainer.querySelector('.wheel-frame');
+    frame?.classList.add('is-countdown');
+    const badge = document.createElement('div');
+    badge.className = 'countdown-badge';
+    frame?.append(badge);
+    let remaining = Math.ceil(delay / 1000);
+    const showCount = () => {
+      badge.textContent = remaining;
+      badge.classList.remove('pop');
+      void badge.offsetWidth;
+      badge.classList.add('pop');
+      if (status) status.textContent = 'Prêts ?';
+      playCountdownBeep(false);
+      if (navigator.vibrate) navigator.vibrate(30);
+    };
+    showCount();
+    const timer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(timer);
+        badge.remove();
+        frame?.classList.remove('is-countdown');
+        if (status) status.textContent = 'La roue tourne…';
+        playCountdownBeep(true);
+        if (navigator.vibrate) navigator.vibrate(80);
+      } else {
+        showCount();
+      }
+    }, 1000);
+  }
   setTimeout(() => {
     spinWheel(names, winnerIndex);
-  }, 500);
+  }, 500 + delay);
 }
 
 // === Animation de la roue ===
@@ -470,17 +621,24 @@ function spinWheel(names, winnerIndex) {
     ctx.stroke();
   }
   
+  let lastSegment = -1;
   function tick(now) {
     const p = Math.min(1, (now - start) / (duration * 1000));
     const eased = easeOutCubic(p);
     angle = startAngle + delta * eased;
     draw(angle);
+    const segment = Math.floor((((-Math.PI / 2) - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) / slice);
+    if (segment !== lastSegment) {
+      if (lastSegment !== -1) playTick();
+      lastSegment = segment;
+    }
     
     if (p < 1) {
       requestAnimationFrame(tick);
     } else {
       // Animation terminée
       console.log('Animation terminée');
+      if (navigator.vibrate) navigator.vibrate(90);
       // Le host envoie ensuite le résultat pour tout le monde
       if (isHost && currentSessionCode) {
         setTimeout(() => {
@@ -494,7 +652,7 @@ function spinWheel(names, winnerIndex) {
       setTimeout(() => {
         if (resultShown) return;
         resultShown = true;
-        showFinalNameOverlay(winnerName, !!(socket && pendingWinnerId && socket.id === pendingWinnerId));
+        showFinalNameOverlay(winnerName, pendingWinnerId === playerId);
         const launchBtn = document.getElementById('launchWheelBtn');
         if (launchBtn) launchBtn.disabled = lastParticipantCount < 2;
       }, 2200);
@@ -654,6 +812,27 @@ function resetAfterSpin() {
   // Pas de rechargement de page: on garde la session et les participants
 }
 
+
+// === QR code d'invitation ===
+function renderInviteQr() {
+  const box = document.getElementById('inviteQr');
+  if (!box || !currentSessionCode) return;
+  box.innerHTML = '';
+  if (typeof QRCode === 'undefined') {
+    box.closest('.qr-wrap')?.classList.add('hidden');
+    return;
+  }
+  box.closest('.qr-wrap')?.classList.remove('hidden');
+  new QRCode(box, {
+    text: inviteUrl(),
+    width: 148,
+    height: 148,
+    colorDark: '#16130e',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
 // === Lien d'invitation, prénom mémorisé, touche Entrée ===
 function inviteUrl() {
   const url = new URL(window.location.href);
@@ -786,7 +965,7 @@ socket?.on?.('active_sessions', (payload) => {
       }
       if (!name) return;
       rememberName(name);
-      socket.emit('join_session', { code, participant_name: name });
+      socket.emit('join_session', { code, participant_name: name, player_id: playerId });
     });
   });
 });
