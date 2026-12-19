@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: cd code/server && pip install -r requirements.txt
-    startCommand: cd code/server && gunicorn -k eventlet -w 1 -b 0.0.0.0:$PORT server:app
+    startCommand: cd code/server && gunicorn -k gthread -w 1 --threads 100 -b 0.0.0.0:$PORT server:app
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION

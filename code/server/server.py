@@ -18,7 +18,7 @@ import ssl
 app = Flask(__name__, static_folder='..', static_url_path='')
 CORS(app)
 app.config['SECRET_KEY'] = 'roue-secret-key-2024'
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 # Stockage des sessions en mémoire
 sessions = {}
@@ -284,7 +284,7 @@ if __name__ == '__main__':
     print('=' * 60)
     if use_ssl:
         print('🔒 HTTPS local activé (certificat auto-signé)')
-        socketio.run(app, host='0.0.0.0', port=port, debug=False, ssl_context=(cert_file, key_file))
+        socketio.run(app, host='0.0.0.0', port=port, debug=False, ssl_context=(cert_file, key_file), allow_unsafe_werkzeug=True)
     else:
-        print('🌐 HTTP (local/dev). En production (Render), utilisez gunicorn -k eventlet.')
-        socketio.run(app, host='0.0.0.0', port=port, debug=False)
+        print('🌐 HTTP (local/dev). En production (Render), utilisez gunicorn -k gthread.')
+        socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)
