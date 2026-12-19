@@ -1,8 +1,19 @@
 // Enregistrement du service worker + bouton d'installation.
 (function () {
   if ('serviceWorker' in navigator) {
+    // Quand une nouvelle version prend le contrôle, on recharge une fois
+    // pour ne jamais rester coincé sur une ancienne page.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js')
+        .then((registration) => registration.update())
+        .catch(() => {});
     });
   }
 
