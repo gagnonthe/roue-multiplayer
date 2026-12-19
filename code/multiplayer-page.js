@@ -197,6 +197,23 @@ document.getElementById('testServerUrlBtn')?.addEventListener('click', async () 
   }
 });
 
+
+// === Navigation par onglets (menu bas) ===
+function switchTab(name) {
+  document.querySelectorAll('.app-page').forEach((page) => {
+    page.classList.toggle('hidden', page.id !== 'page-' + name);
+  });
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    const active = btn.dataset.tab === name;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
 // === Affichage des écrans ===
 function showChoiceScreen() {
   choiceScreen.classList.remove('hidden');
@@ -208,6 +225,7 @@ function showChoiceScreen() {
 }
 
 function showHostScreen(code) {
+  switchTab('home');
   choiceScreen.classList.add('hidden');
   hostScreen.classList.remove('hidden');
   participantScreen.classList.add('hidden');
@@ -215,6 +233,7 @@ function showHostScreen(code) {
 }
 
 function showParticipantScreen(data) {
+  switchTab('home');
   choiceScreen.classList.add('hidden');
   hostScreen.classList.add('hidden');
   participantScreen.classList.remove('hidden');

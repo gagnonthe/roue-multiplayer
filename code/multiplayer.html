@@ -50,6 +50,8 @@
 
   <main class="page-shell main-content">
 
+    <!-- Page : Jouer -->
+    <section id="page-home" class="app-page">
     <!-- Écran de choix -->
     <div id="choiceScreen" class="fade-in">
       <div class="hero">
@@ -83,31 +85,6 @@
         </section>
       </div>
 
-      <section id="activeSessionsSection" class="glass-card sessions-card">
-        <div class="card-heading">
-          <div>
-            <h3>Sessions en cours</h3>
-            <p>Rejoins une partie ouverte, sans code.</p>
-          </div>
-          <button id="refreshSessionsBtn" class="btn btn-ghost btn-small">Rafraîchir</button>
-        </div>
-        <div id="activeSessionsList" class="sessions-grid"></div>
-        <p id="noActiveSessions" class="empty-note">Aucune session active pour le moment.</p>
-      </section>
-
-      <details class="glass-card config-card">
-        <summary>Configuration serveur</summary>
-        <div class="config-body">
-          <label for="serverUrlInput">Adresse du serveur</label>
-          <div class="config-row">
-            <input id="serverUrlInput" type="text" class="field" placeholder="https://roue-server-6z57.onrender.com" />
-            <button id="saveServerUrlBtn" class="btn btn-dark btn-small">Enregistrer</button>
-            <button id="testServerUrlBtn" class="btn btn-blue btn-small">Tester</button>
-          </div>
-          <p class="config-note">Le serveur Render est déjà configuré par défaut.</p>
-          <p class="config-note">Actuel : <span id="serverUrlCurrent" class="mono"></span> <span id="testServerStatus"></span></p>
-        </div>
-      </details>
     </div>
 
     <!-- Écran Host -->
@@ -174,12 +151,79 @@
       </div>
     </div>
 
+    </section>
+
+    <!-- Page : Sessions -->
+    <section id="page-sessions" class="app-page hidden">
+      <div class="page-head">
+        <p class="eyebrow">Parties ouvertes</p>
+        <h2 class="page-title">Sessions<br><span>en cours.</span></h2>
+        <p class="hero-subtitle">Rejoins une partie sans code. Si la liste est vide, crée la tienne dans Jouer.</p>
+      </div>
+      <section id="activeSessionsSection" class="glass-card sessions-card">
+        <div class="card-heading">
+          <div>
+            <h3>Sessions en cours</h3>
+            <p>Rejoins une partie ouverte, sans code.</p>
+          </div>
+          <button id="refreshSessionsBtn" class="btn btn-ghost btn-small">Rafraîchir</button>
+        </div>
+        <div id="activeSessionsList" class="sessions-grid"></div>
+        <p id="noActiveSessions" class="empty-note">Aucune session active pour le moment.</p>
+      </section>
+
+    </section>
+
+    <!-- Page : Réglages -->
+    <section id="page-settings" class="app-page hidden">
+      <div class="page-head">
+        <p class="eyebrow">Le reste</p>
+        <h2 class="page-title">Réglages.</h2>
+      </div>
+      <div class="settings-stack">
+        <section class="glass-card panel settings-card">
+          <h3 class="panel-title">Mode solo</h3>
+          <p class="settings-text">Pas d'amis sous la main ? La roue classique, tout seul, avec ta liste de prénoms.</p>
+          <a href="index.html" class="btn btn-primary btn-full">Ouvrir le mode solo</a>
+        </section>
+    <section class="glass-card panel settings-card">
+        <h3 class="panel-title">Serveur</h3>
+        <div class="config-body">
+          <label for="serverUrlInput">Adresse du serveur</label>
+          <div class="config-row">
+            <input id="serverUrlInput" type="text" class="field" placeholder="https://roue-server-6z57.onrender.com" />
+            <button id="saveServerUrlBtn" class="btn btn-dark btn-small">Enregistrer</button>
+            <button id="testServerUrlBtn" class="btn btn-blue btn-small">Tester</button>
+          </div>
+          <p class="config-note">Le serveur Render est déjà configuré par défaut.</p>
+          <p class="config-note">Actuel : <span id="serverUrlCurrent" class="mono"></span> <span id="testServerStatus"></span></p>
+        </div>
+      </section>
+        <section class="glass-card panel settings-card">
+          <h3 class="panel-title">Installer l'app</h3>
+          <p class="settings-text">Sur iPhone : bouton Partager de Safari, puis « Sur l'écran d'accueil ». Sur Android, le bouton d'installation apparaît en bas de l'écran.</p>
+        </section>
+        <p class="settings-foot">Roue des prénoms — pas de contestation possible.</p>
+      </div>
+    </section>
+
   </main>
 
-  <footer class="app-footer">
-    <span>Roue des prénoms</span>
-    <span>Pas de contestation possible.</span>
-  </footer>
+  <!-- Menu bas, façon app iOS -->
+  <nav class="bottom-nav" aria-label="Navigation principale">
+    <button type="button" class="tab-btn is-active" data-tab="home" aria-selected="true">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 4.5M12 12 5.5 16.5M12 12h9"/></svg></span>
+      <span class="tab-label">Jouer</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="sessions" aria-selected="false">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></span>
+      <span class="tab-label">Sessions</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="settings" aria-selected="false">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></span>
+      <span class="tab-label">Réglages</span>
+    </button>
+  </nav>
 
   <!-- Zone roue (plein écran) -->
   <div id="wheelContainer" class="hidden wheel-overlay">
