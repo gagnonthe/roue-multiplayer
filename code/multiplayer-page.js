@@ -10,6 +10,12 @@ let socket = null;
 let isHost = false;
 let currentSessionCode = null;
 let playerName = null;
+let lastParticipantCount = 0;
+
+function rememberName(name) {
+  playerName = name;
+  try { localStorage.setItem('rouePlayerName', name); } catch (e) {}
+}
 
 // === Éléments DOM ===
 const choiceScreen = document.getElementById('choiceScreen');
@@ -113,16 +119,16 @@ function connectToServer() {
     // Désactiver le bouton de lancement pendant l'animation
     const launchBtn = document.getElementById('launchWheelBtn');
     if (launchBtn) launchBtn.disabled = true;
-    showWheel(data.participants, data.objective);
+    showWheel(data.participants, data.objective, data.winner_index);
   });
 
   socket.on('wheel_result', (data) => {
     console.log('🎯 Résultat:', data);
     // Afficher immédiatement le nom après réception du résultat
-    showFinalNameOverlay(data.winner);
+    showFinalNameOverlay(data.winner, data.is_winner);
     // Réactiver le bouton de lancement côté host
     const launchBtn = document.getElementById('launchWheelBtn');
-    if (launchBtn) launchBtn.disabled = false;
+    if (launchBtn) launchBtn.disabled = lastParticipantCount < 2;
   });
 
   socket.on('error', (data) => {
@@ -215,6 +221,7 @@ function showParticipantScreen(data) {
 
 // === Gestion des participants ===
 function updateParticipantLists(participants) {
+  lastParticipantCount = participants.length;
   const list1 = document.getElementById('participantList');
   const list2 = document.getElementById('participantList2');
   const count1 = document.getElementById('participantCount');
@@ -261,7 +268,7 @@ document.getElementById('createSessionBtn')?.addEventListener('click', () => {
     alert('Entre ton prénom !');
     return;
   }
-  playerName = name;
+  rememberName(name);
   socket.emit('create_session', { host_name: name });
 });
 
@@ -279,7 +286,7 @@ document.getElementById('joinSessionBtn')?.addEventListener('click', () => {
     return;
   }
   
-  playerName = name;
+  rememberName(name);
   socket.emit('join_session', { code: code, participant_name: name });
 });
 
@@ -313,60 +320,60 @@ document.getElementById('leaveSessionBtn')?.addEventListener('click', leaveSessi
 document.getElementById('leaveSessionBtn2')?.addEventListener('click', leaveSession);
 
 // === Affichage de la roue ===
-function showWheel(participants, objective) {
+function showWheel(participants, objective, winnerIndex) {
   const wheelContainer = document.getElementById('wheelContainer');
   wheelContainer.classList.remove('hidden');
-  
+
   // Récupérer les noms
   const names = participants.map(p => p.name);
-  
-  // Créer le canvas si nécessaire
-  const existingCanvas = document.getElementById('wheelCanvas');
-  if (!existingCanvas) {
-    wheelContainer.innerHTML = `
-      <div class="absolute top-4 left-4 z-50">
-        <button id="backFromWheelBtn" class="px-4 py-2 rounded-lg bg-white/90 text-gray-800 font-semibold shadow hover:shadow-md transition">
-          ⬅️ Retour
-        </button>
-      </div>
-      <div class="text-center">
-        <div class="relative mx-auto max-w-[500px] w-full aspect-square">
-          <canvas id="wheelCanvas" class="w-full h-full"></canvas>
-          <div class="wheel-pointer" aria-hidden="true"></div>
-        </div>
-        <p class="text-white text-2xl font-bold mt-6 animate-pulse">La roue tourne...</p>
-      </div>
-    `;
 
-    // Bouton retour pour fermer l'animation et pouvoir relancer
-    document.getElementById('backFromWheelBtn')?.addEventListener('click', () => {
-      resetAfterSpin();
-    });
-  }
-  
+  // Reconstruire l'overlay à chaque lancer : canvas neuf, objectif affiché.
+  wheelContainer.innerHTML = `
+    <div class="absolute top-4 left-4 z-50">
+      <button id="backFromWheelBtn" class="px-4 py-2 rounded-lg bg-white/90 text-gray-800 font-semibold shadow hover:shadow-md transition">
+        ⬅️ Retour
+      </button>
+    </div>
+    <div class="text-center w-full px-4">
+      ${objective ? `<p class="text-white/90 text-xl font-bold mb-4">🎯 ${escapeHtml(objective)}</p>` : ''}
+      <div class="relative mx-auto max-w-[500px] w-full aspect-square">
+        <canvas id="wheelCanvas" class="w-full h-full"></canvas>
+        <div class="wheel-pointer" aria-hidden="true"></div>
+      </div>
+      <p class="text-white text-2xl font-bold mt-6 animate-pulse">La roue tourne...</p>
+    </div>
+  `;
+
+  document.getElementById('backFromWheelBtn')?.addEventListener('click', () => {
+    resetAfterSpin();
+  });
+
   // Lancer l'animation
   setTimeout(() => {
-    spinWheel(names);
+    spinWheel(names, winnerIndex);
   }, 500);
 }
 
 // === Animation de la roue ===
-function spinWheel(names) {
+function spinWheel(names, winnerIndex) {
   const canvas = document.getElementById('wheelCanvas');
   if (!canvas) return;
   
   const ctx = canvas.getContext('2d');
   const size = 500;
-  canvas.width = size;
-  canvas.height = size;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
   
   let angle = 0;
-  const duration = 5; // secondes
+  const duration = 4.5; // secondes
   const minSpins = 5;
   
-  // Destination aléatoire
+  // Destination tirée par le serveur, identique sur tous les écrans.
   const n = names.length;
-  const targetIndex = Math.floor(Math.random() * n);
+  const targetIndex = Number.isInteger(winnerIndex) && winnerIndex >= 0 && winnerIndex < n
+    ? winnerIndex
+    : Math.floor(Math.random() * n);
   const winnerName = names[targetIndex] || '';
   const slice = (Math.PI * 2) / n;
   const targetCenter = targetIndex * slice + slice / 2;
@@ -381,6 +388,7 @@ function spinWheel(names) {
   function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
   
   function draw(currentAngle) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     
     const cx = size / 2;
@@ -445,13 +453,13 @@ function spinWheel(names) {
     } else {
       // Animation terminée
       console.log('Animation terminée');
-      // Après 3s, le host envoie le résultat pour tout le monde
+      // Le host envoie ensuite le résultat pour tout le monde
       if (isHost && currentSessionCode) {
         setTimeout(() => {
           try {
             socket.emit('wheel_result', { code: currentSessionCode, winner: winnerName });
           } catch (e) { console.error(e); }
-        }, 3000);
+        }, 800);
       }
     }
   }
@@ -459,16 +467,59 @@ function spinWheel(names) {
   requestAnimationFrame(tick);
 }
 
+// === Confettis ===
+function launchConfetti() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti-canvas';
+  document.body.append(canvas);
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const colors = ['#f472b6', '#60a5fa', '#34d399', '#f59e0b', '#a78bfa', '#fde68a'];
+  const pieces = Array.from({ length: 140 }, () => ({
+    x: Math.random() * canvas.width,
+    y: -20 - Math.random() * canvas.height * 0.4,
+    w: 6 + Math.random() * 7,
+    h: 8 + Math.random() * 9,
+    vy: 2.2 + Math.random() * 3.2,
+    vx: -1.4 + Math.random() * 2.8,
+    angle: Math.random() * Math.PI,
+    spin: -0.12 + Math.random() * 0.24,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }));
+  const start = performance.now();
+  function frame(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const piece of pieces) {
+      piece.x += piece.vx;
+      piece.y += piece.vy;
+      piece.angle += piece.spin;
+      ctx.save();
+      ctx.translate(piece.x, piece.y);
+      ctx.rotate(piece.angle);
+      ctx.fillStyle = piece.color;
+      ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+      ctx.restore();
+    }
+    if (now - start < 2800) {
+      requestAnimationFrame(frame);
+    } else {
+      canvas.remove();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
 // === Affichage final du nom (la roue disparaît) ===
-function showFinalNameOverlay(winnerName) {
+function showFinalNameOverlay(winnerName, isWinner) {
   const wheelContainer = document.getElementById('wheelContainer');
   if (!wheelContainer) return;
   wheelContainer.classList.remove('hidden');
   wheelContainer.innerHTML = `
     <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-900 via-pink-900 to-blue-900">
       <div class="text-center p-6">
-        <div class="text-8xl mb-6">🎉</div>
-        <h2 class="text-5xl font-extrabold text-white mb-2">Le perdant est</h2>
+        <div class="text-8xl mb-6">${isWinner ? '😱' : '🎉'}</div>
+        <h2 class="text-5xl font-extrabold text-white mb-2">${isWinner ? "C'est toi !" : 'Le perdant est'}</h2>
         <p class="text-6xl font-black text-yellow-300 mb-8">${escapeHtml(winnerName)}</p>
         <div class="flex items-center justify-center gap-3">
           <button id="replayBtnFinal" class="px-8 py-4 bg-white text-purple-600 rounded-xl font-bold text-xl hover:scale-105 transition-transform shadow-2xl">
@@ -478,6 +529,9 @@ function showFinalNameOverlay(winnerName) {
       </div>
     </div>
   `;
+
+  launchConfetti();
+  if (isWinner && navigator.vibrate) navigator.vibrate([120, 60, 200]);
 
   document.getElementById('replayBtnFinal')?.addEventListener('click', () => {
     resetAfterSpin();
@@ -565,9 +619,69 @@ function resetAfterSpin() {
   wheelContainer.classList.add('hidden');
   // Réactiver le bouton de lancement côté host pour rejouer
   const launchBtn = document.getElementById('launchWheelBtn');
-  if (launchBtn) launchBtn.disabled = false;
+  if (launchBtn) launchBtn.disabled = lastParticipantCount < 2;
   // Pas de rechargement de page: on garde la session et les participants
 }
+
+// === Lien d'invitation, prénom mémorisé, touche Entrée ===
+function inviteUrl() {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  if (currentSessionCode) url.searchParams.set('code', currentSessionCode);
+  return url.toString();
+}
+
+async function copyInviteLink() {
+  const feedback = document.getElementById('inviteFeedback');
+  try {
+    await navigator.clipboard.writeText(inviteUrl());
+    if (feedback) feedback.textContent = '✅ Lien copié, envoie-le à tes amis !';
+  } catch (e) {
+    if (feedback) feedback.textContent = inviteUrl();
+  }
+}
+
+document.getElementById('copyInviteBtn')?.addEventListener('click', copyInviteLink);
+document.getElementById('shareInviteBtn')?.addEventListener('click', async () => {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Roue des prénoms', text: `Rejoins ma session, code ${currentSessionCode}`, url: inviteUrl() });
+    } catch (e) { /* partage annulé */ }
+  } else {
+    copyInviteLink();
+  }
+});
+
+(() => {
+  const savedName = (() => { try { return localStorage.getItem('rouePlayerName'); } catch (e) { return null; } })();
+  if (savedName) {
+    const hostInput = document.getElementById('hostNameInput');
+    const playerInput = document.getElementById('playerNameInput');
+    if (hostInput && !hostInput.value) hostInput.value = savedName;
+    if (playerInput && !playerInput.value) playerInput.value = savedName;
+  }
+  const codeParam = new URLSearchParams(window.location.search).get('code');
+  if (codeParam && /^\d{4}$/.test(codeParam)) {
+    const codeInput = document.getElementById('joinCodeInput');
+    if (codeInput) codeInput.value = codeParam;
+    const nameInput = document.getElementById('playerNameInput');
+    if (nameInput && !nameInput.value) nameInput.focus();
+  }
+})();
+
+document.getElementById('hostNameInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('createSessionBtn')?.click();
+});
+document.getElementById('playerNameInput')?.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const code = document.getElementById('joinCodeInput')?.value.trim();
+  if (code) document.getElementById('joinSessionBtn')?.click();
+  else document.getElementById('joinCodeInput')?.focus();
+});
+document.getElementById('joinCodeInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('joinSessionBtn')?.click();
+});
 
 // === Theme Toggle ===
 const themeToggle = document.getElementById('themeToggle');
@@ -642,7 +756,7 @@ socket?.on?.('active_sessions', (payload) => {
         name = name.trim();
       }
       if (!name) return;
-      playerName = name;
+      rememberName(name);
       socket.emit('join_session', { code, participant_name: name });
     });
   });

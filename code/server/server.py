@@ -180,11 +180,20 @@ def handle_spin_wheel(data):
         return
     
     session['spinning'] = True
-    
+
+    # Le serveur tire le gagnant une seule fois : toutes les roues
+    # s'arrêtent ainsi sur la même personne, sur tous les écrans.
+    winner_index = random.randrange(len(session['participants']))
+    winner = session['participants'][winner_index]
+    session['winner_id'] = winner['id']
+    session['result'] = winner['name']
+
     # Notifier tous que la roue commence à tourner
     socketio.emit('wheel_spinning', {
         'participants': session['participants'],
-        'objective': session['objective']
+        'objective': session['objective'],
+        'winner_index': winner_index,
+        'winner': winner['name']
     }, room=code)
     
     print(f'Roue lancée dans la session {code}')
@@ -204,11 +213,12 @@ def handle_wheel_result(data):
         return
     
     session['spinning'] = False
-    session['result'] = winner_name
-    
+    # Le gagnant tiré par le serveur fait foi, pas celui annoncé par un client.
+    winner_name = session.get('result') or winner_name
+
     # Notifier tous du résultat
     for participant in session['participants']:
-        is_winner = participant['name'] == winner_name
+        is_winner = participant['id'] == session.get('winner_id')
         socketio.emit('wheel_result', {
             'winner': winner_name,
             'is_winner': is_winner
