@@ -11,6 +11,8 @@ let isHost = false;
 let currentSessionCode = null;
 let playerName = null;
 let lastParticipantCount = 0;
+let resultShown = false;
+let pendingWinnerId = null;
 
 function rememberName(name) {
   playerName = name;
@@ -118,10 +120,13 @@ function connectToServer() {
     // Désactiver le bouton de lancement pendant l'animation
     const launchBtn = document.getElementById('launchWheelBtn');
     if (launchBtn) launchBtn.disabled = true;
+    pendingWinnerId = data.winner_id || null;
     showWheel(data.participants, data.objective, data.winner_index);
   });
 
   socket.on('wheel_result', (data) => {
+    if (resultShown) return;
+    resultShown = true;
     console.log('🎯 Résultat:', data);
     // Afficher immédiatement le nom après réception du résultat
     showFinalNameOverlay(data.winner, data.is_winner);
@@ -319,6 +324,7 @@ document.getElementById('leaveSessionBtn2')?.addEventListener('click', leaveSess
 
 // === Affichage de la roue ===
 function showWheel(participants, objective, winnerIndex) {
+  resultShown = false;
   const wheelContainer = document.getElementById('wheelContainer');
   wheelContainer.classList.remove('hidden');
 
@@ -461,6 +467,15 @@ function spinWheel(names, winnerIndex) {
           } catch (e) { console.error(e); }
         }, 800);
       }
+      // Filet de sécurité : si le résultat du serveur n'arrive pas,
+      // on affiche quand même le gagnant connu localement.
+      setTimeout(() => {
+        if (resultShown) return;
+        resultShown = true;
+        showFinalNameOverlay(winnerName, !!(socket && pendingWinnerId && socket.id === pendingWinnerId));
+        const launchBtn = document.getElementById('launchWheelBtn');
+        if (launchBtn) launchBtn.disabled = lastParticipantCount < 2;
+      }, 2200);
     }
   }
   

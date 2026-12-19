@@ -253,6 +253,28 @@ def handle_update_objective(data):
     }, room=code)
     broadcast_active_sessions()
 
+
+def _broadcast_wheel_result(code, session):
+    """Envoie le résultat à chaque participant, une seule fois par lancer."""
+    if not session.get('spinning'):
+        return
+    session['spinning'] = False
+    winner_name = session.get('result')
+    for participant in session['participants']:
+        socketio.emit('wheel_result', {
+            'winner': winner_name,
+            'is_winner': participant['id'] == session.get('winner_id')
+        }, room=participant['id'])
+    print(f'Gagnant de la session {code}: {winner_name}')
+    broadcast_active_sessions()
+
+def _auto_wheel_result(code, spin_id):
+    """Résultat automatique du serveur, sans dépendre du client host."""
+    socketio.sleep(5.6)
+    session = sessions.get(code)
+    if session and session.get('spin_id') == spin_id:
+        _broadcast_wheel_result(code, session)
+
 @socketio.on('spin_wheel')
 def handle_spin_wheel(data):
     """Lancer la roue (Host uniquement)"""
@@ -272,6 +294,8 @@ def handle_spin_wheel(data):
         return
     
     session['spinning'] = True
+    session['spin_id'] = session.get('spin_id', 0) + 1
+    spin_id = session['spin_id']
 
     # Le serveur tire le gagnant une seule fois : toutes les roues
     # s'arrêtent ainsi sur la même personne, sur tous les écrans.
@@ -285,9 +309,15 @@ def handle_spin_wheel(data):
         'participants': session['participants'],
         'objective': session['objective'],
         'winner_index': winner_index,
-        'winner': winner['name']
+        'winner': winner['name'],
+        'winner_id': winner['id']
     }, room=code)
-    
+
+    # Le serveur envoie lui-même le résultat à la fin de l'animation
+    # (4,5 s + marge). Avant, tout dépendait du téléphone du host :
+    # écran verrouillé, app en arrière-plan ou reconnexion = aucun résultat.
+    socketio.start_background_task(_auto_wheel_result, code, spin_id)
+
     print(f'Roue lancée dans la session {code}')
 
 @socketio.on('wheel_result')
@@ -304,20 +334,7 @@ def handle_wheel_result(data):
     if request.sid != session['host']:
         return
     
-    session['spinning'] = False
-    # Le gagnant tiré par le serveur fait foi, pas celui annoncé par un client.
-    winner_name = session.get('result') or winner_name
-
-    # Notifier tous du résultat
-    for participant in session['participants']:
-        is_winner = participant['id'] == session.get('winner_id')
-        socketio.emit('wheel_result', {
-            'winner': winner_name,
-            'is_winner': is_winner
-        }, room=participant['id'])
-    
-    print(f'Gagnant de la session {code}: {winner_name}')
-    broadcast_active_sessions()
+    _broadcast_wheel_result(code, session)
 
 @socketio.on('leave_session')
 def handle_leave_session(data):
