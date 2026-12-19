@@ -753,3 +753,54 @@ body.solo-page main > section { border: 2px solid #16130e !important; border-rad
 .tab-btn:active .tab-icon { transform: scale(0.94); }
 /* Le bouton d'installation se pose au-dessus du menu bas */
 .install-app-btn { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
+
+/* Menu bas à 4 onglets + page solo dans le même design */
+.bottom-nav-4 { grid-template-columns: repeat(4, 1fr); }
+a.tab-btn { text-decoration: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.solo-layout {
+  max-width: 64rem; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  gap: 1.25rem; align-items: start;
+}
+.solo-controls { display: grid; gap: 1.15rem; }
+.field-names { min-height: 11rem; resize: vertical; line-height: 1.6; font-weight: 700; }
+.solo-hint { margin: 0.7rem 0 1rem; }
+.solo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.solo-options summary {
+  cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  user-select: none;
+}
+.solo-options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; margin-top: 1rem; }
+.solo-options-grid label { display: grid; gap: 0.45rem; font-weight: 750; font-size: 0.9rem; }
+.solo-wheel-card { position: sticky; top: 6rem; }
+.status-badge {
+  padding: 0.35rem 0.8rem; border: 2px solid var(--ink); border-radius: 0.45rem;
+  background: var(--yellow); color: #16130e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem; font-weight: 850; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.solo-wheel-frame { position: relative; margin: 0.4rem auto 1.1rem; width: min(480px, 100%); aspect-ratio: 1; }
+.solo-wheel-frame canvas { width: 100%; height: 100%; display: block; }
+.solo-objective { text-align: center; font-weight: 750; margin-bottom: 1.1rem; }
+.solo-objective span { color: var(--red); }
+.solo-result {
+  margin-top: 1.3rem; text-align: center; padding: 1.6rem 1.2rem;
+  border: 3px solid var(--ink); border-radius: 1.1rem; background: var(--paper);
+  box-shadow: 8px 8px 0 var(--red); animation: result-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.solo-result-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem; font-weight: 850; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.solo-result-name {
+  font-size: clamp(2.4rem, 9vw, 3.6rem); font-weight: 950; letter-spacing: -0.03em;
+  text-transform: uppercase; color: var(--red); line-height: 1.05; margin: 0.35rem 0;
+  word-break: break-word;
+}
+.solo-result-goal { font-weight: 700; color: var(--muted); }
+@media (max-width: 860px) {
+  .solo-layout { grid-template-columns: 1fr; }
+  .solo-wheel-card { position: static; order: -1; }
+}

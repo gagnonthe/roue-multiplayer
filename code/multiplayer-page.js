@@ -210,9 +210,12 @@ function switchTab(name) {
   });
   window.scrollTo({ top: 0 });
 }
-document.querySelectorAll('.tab-btn').forEach((btn) => {
+document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
+// Onglet demandé dans l'URL (liens depuis la page solo)
+const requestedTab = new URLSearchParams(window.location.search).get('tab');
+if (['home', 'sessions', 'settings'].includes(requestedTab)) switchTab(requestedTab);
 
 // === Affichage des écrans ===
 function showChoiceScreen() {

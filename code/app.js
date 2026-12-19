@@ -68,10 +68,10 @@
 
   function flashStatus(text){
     els.statusBadge.textContent = text;
-    els.statusBadge.classList.add('ring-1','ring-pink-500');
+
     setTimeout(()=>{
       els.statusBadge.textContent = 'Prête';
-      els.statusBadge.classList.remove('ring-1','ring-pink-500');
+
     }, 1000);
   }
 
@@ -92,18 +92,13 @@
     const cx = W/2, cy = H/2;
     const radius = (Math.min(W,H)/2) - padding;
 
-    // Cercle de fond
-    ctx.save();
-    const grad = ctx.createRadialGradient(cx, cy, radius*0.2, cx, cy, radius);
-    grad.addColorStop(0,'#fce7f3');
-    grad.addColorStop(1,'#fbcfe8');
-    ctx.fillStyle = grad;
+    // Fond papier
+    ctx.fillStyle = '#f6f1e7';
     ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
 
     const n = names.length || 1; // évite NaN
     const slice = (Math.PI*2) / n;
-    const palette = ['#f472b6','#60a5fa','#34d399','#f59e0b','#a78bfa','#fb7185','#22d3ee','#84cc16'];
+    const palette = ['#ff4d2e','#ffc800','#2438ff','#0a7a4b','#ff8a00','#9fd8ff','#f6f1e7','#16130e'];
 
     for (let i=0; i<n; i++){
       const start = angle + i*slice;
@@ -113,9 +108,10 @@
       ctx.arc(cx, cy, radius, start, end);
       ctx.closePath();
       ctx.fillStyle = palette[i % palette.length];
-      ctx.globalAlpha = 0.92;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#16130e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
 
       // texte
       const label = names[i] || '—';
@@ -124,20 +120,32 @@
       const mid = start + slice/2;
       ctx.rotate(mid);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#111827';
-      ctx.font = '600 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-      ctx.fillText(label, radius - 14, 6);
+      const darkSegment = ['#2438ff', '#0a7a4b', '#16130e'].includes(palette[i % palette.length]);
+      ctx.fillStyle = darkSegment ? '#f6f1e7' : '#16130e';
+      ctx.font = '800 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillText(label.toUpperCase(), radius - 14, 6);
       ctx.restore();
     }
+
+    // Anneau extérieur
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI*2);
+    ctx.strokeStyle = '#16130e';
+    ctx.lineWidth = 6;
+    ctx.stroke();
 
     // Cercle intérieur
     ctx.beginPath();
     ctx.arc(cx, cy, radius*0.16, 0, Math.PI*2);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f6f1e7';
     ctx.fill();
-    ctx.strokeStyle = '#f472b6';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#16130e';
+    ctx.lineWidth = 4;
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius*0.055, 0, Math.PI*2);
+    ctx.fillStyle = '#ff4d2e';
+    ctx.fill();
   }
 
   function shuffle(arr){
@@ -166,7 +174,7 @@
     if (spinning) return;
     names = normalizeNames(els.namesInput.value);
     if (names.length < 2){
-      flashStatus('Ajoutez au moins 2 prénoms');
+      flashStatus('Au moins 2 prénoms');
       return;
     }
     spinning = true;
@@ -210,7 +218,7 @@
         els.resultName.textContent = name;
         els.resultGoal.textContent = els.goalInput.value.trim() || '—';
         els.resultCard.classList.remove('hidden');
-        flashStatus('Terminé');
+        flashStatus('C\'est décidé');
       }
     };
     requestAnimationFrame(tick);

@@ -2,300 +2,145 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roue des prénoms</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Roue des prénoms — Solo</title>
+  <meta name="description" content="La roue des prénoms en solo : une liste, un objectif, et le hasard décide." />
   <script>
     window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0b0a1a" />
+  <meta name="theme-color" content="#f6f1e7" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="La Roue" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
-  <link rel="icon" href="data:," />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎡</text></svg>" />
   <meta name="color-scheme" content="light dark">
-  <style>
-    /* petites améliorations */
-    html, body { height: 100%; }
-  </style>
 </head>
-<body class="solo-page min-h-screen text-gray-900 dark:text-gray-100">
-  <!-- Navbar (repris du modèle) -->
-  <nav class="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm fixed top-0 left-0 w-full z-50 pt-[env(safe-area-inset-top)]">
-    <div class="w-full px-2 sm:px-4">
-      <div class="flex h-14 justify-between items-center w-full">
-        <div class="flex items-center gap-2">
-          <div class="text-sm font-semibold text-gray-800 dark:text-gray-300 uppercase select-none">
-            <span class="truncate">La roue</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="theme-menu-toggle" class="inline-flex items-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors p-2" aria-label="Changer de thème" title="Changer de thème" onclick="cycleTheme()">
-            <svg id="theme-icon-svg" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-600 dark:text-gray-400 hidden">
-              <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-              <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path>
-              <path d="M12 5l0 -2"></path>
-              <path d="M17 7l1.4 -1.4"></path>
-              <path d="M19 12l2 0"></path>
-              <path d="M17 17l1.4 1.4"></path>
-              <path d="M12 19l0 2"></path>
-              <path d="M7 17l-1.4 1.4"></path>
-              <path d="M6 12l-2 0"></path>
-              <path d="M7 7l-1.4 -1.4"></path>
-            </svg>
-            <span id="theme-icon-emoji" class="text-xl">🦋</span>
-          </button>
-          <a href="#menu" class="inline-flex items-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors p-2" title="Menu" aria-label="Menu">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-600 dark:text-gray-400">
-              <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-              <path d="M4 8l16 0"></path>
-              <path d="M4 16l16 0"></path>
-            </svg>
-          </a>
-        </div>
-      </div>
+<body class="multiplayer-page solo-page">
+
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a href="multiplayer.html" class="brand" aria-label="Roue des prénoms, multijoueur">
+        <span class="brand-mark" aria-hidden="true">R.</span>
+        <span class="brand-text">
+          <span class="brand-title">Roue des prénoms</span>
+          <span class="brand-subtitle">Mode solo</span>
+        </span>
+      </a>
+      <button id="themeToggle" class="icon-button" aria-label="Changer de thème" title="Changer de thème">
+        <span>🌙</span>
+      </button>
     </div>
-  </nav>
+  </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-[380px,1fr] gap-6 mt-[calc(56px+env(safe-area-inset-top))]">
-    <!-- Mini panneau principal (objectif + bouton) -->
-    <section class="bg-white dark:bg-gray-950 rounded-2xl shadow-sm border border-gray-200/70 dark:border-gray-800 p-5">
-      <h2 class="text-base font-bold mb-4">Objectif</h2>
-      <div class="space-y-4">
-        <div>
-          <label for="goalInputMain" class="block text-sm font-medium mb-1">Objectif de la roue</label>
-          <input id="goalInputMain" type="text" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Ex: Qui présente la réunion ?" />
+  <main class="page-shell main-content">
+    <div class="page-head">
+      <p class="eyebrow">Tout seul, sans serveur</p>
+      <h2 class="page-title">À toi de<br><span>tourner.</span></h2>
+      <p class="hero-subtitle">Une liste de prénoms, un objectif, un bouton. Celui qui tombe dessus assume.</p>
+    </div>
+
+    <div class="ticker" aria-hidden="true"><div class="ticker-track">LISTE — TOURNE — ASSUME — LISTE — TOURNE — ASSUME — LISTE — TOURNE — ASSUME —&nbsp;</div></div>
+
+    <div class="solo-layout">
+      <div class="solo-controls">
+        <section class="glass-card panel">
+          <label class="panel-title" for="goalInput">Objectif de la roue</label>
+          <input id="goalInput" type="text" maxlength="90" class="field" placeholder="Ex : Qui présente la réunion ?" />
+        </section>
+
+        <section class="glass-card panel">
+          <div class="card-heading">
+            <h3>Prénoms</h3>
+            <button id="shuffleNames" class="btn btn-ghost btn-small">Mélanger</button>
+          </div>
+          <label class="sr-only" for="namesInput">Prénoms, un par ligne</label>
+          <textarea id="namesInput" rows="8" class="field field-names" placeholder="Alice&#10;Bob&#10;Carla&#10;David&#10;Emma&#10;Farid"></textarea>
+          <p class="settings-text solo-hint">Un prénom par ligne, ou séparés par des virgules.</p>
+          <div class="solo-actions">
+            <button id="saveBtn" class="btn btn-primary">Sauvegarder</button>
+            <button id="clearBtn" class="btn btn-ghost">Effacer</button>
+          </div>
+        </section>
+
+        <details class="glass-card panel solo-options">
+          <summary>Options de la roue</summary>
+          <div class="solo-options-grid">
+            <label>Durée (secondes)
+              <input id="durationInput" type="number" min="2" max="12" step="0.5" class="field" value="5" />
+            </label>
+            <label>Tours minimum
+              <input id="minSpinsInput" type="number" min="3" max="15" class="field" value="5" />
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <section class="glass-card panel solo-wheel-card">
+        <div class="card-heading">
+          <h3>La roue</h3>
+          <span id="statusBadge" class="status-badge">Prête</span>
         </div>
-        <button id="openParamsBtn" class="w-full px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-sm font-semibold">Mettre à jour les personnes</button>
-        
-        <!-- Bouton mode multijoueur -->
-        <a href="multiplayer.html" class="block w-full px-3 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white text-sm font-semibold text-center shadow-lg">
-          🎮 Mode Multijoueur
-        </a>
-      </div>
-    </section>
-
-    <!-- Zone roue -->
-    <section class="bg-white dark:bg-gray-950 rounded-2xl shadow-sm border border-gray-200/70 dark:border-gray-800 p-5 flex flex-col">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-base font-bold">La roue</h2>
-        <div id="statusBadge" class="text-xs px-2 py-1 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">Prête</div>
-      </div>
-
-      <div class="relative mx-auto max-w-[560px] w-full aspect-square wheel-wrap">
-        <canvas id="wheelCanvas" class="w-full h-full"></canvas>
-        <div class="wheel-pointer" aria-hidden="true"></div>
-      </div>
-
-      <div class="mt-4 grid sm:grid-cols-[1fr,auto] gap-3 items-center">
-        <div class="text-sm opacity-80 truncate">Objectif: <span id="goalPreview" class="font-semibold">—</span></div>
-        <button id="spinBtn" class="px-4 py-3 rounded-full bg-pink-600 hover:bg-pink-700 text-white font-semibold shadow disabled:opacity-60 disabled:cursor-not-allowed">Tourner la roue</button>
-      </div>
-
-      <div id="resultCard" class="mt-4 hidden">
-        <div class="rounded-xl border border-gray-200 dark:border-gray-800 p-4 bg-gray-50 dark:bg-gray-900">
-          <div class="text-sm text-gray-600 dark:text-gray-300">Sélectionné·e</div>
-          <div id="resultName" class="text-2xl font-extrabold mt-1">—</div>
-          <div class="text-sm opacity-80 mt-1">pour: <span id="resultGoal">—</span></div>
+        <div class="solo-wheel-frame">
+          <canvas id="wheelCanvas"></canvas>
+          <div class="wheel-pointer" aria-hidden="true"></div>
         </div>
-      </div>
-    </section>
+        <p class="solo-objective">Objectif : <span id="goalPreview">—</span></p>
+        <button id="spinBtn" class="btn btn-launch btn-full">Tourner la roue</button>
+        <div id="resultCard" class="solo-result hidden">
+          <p class="solo-result-label">Le perdant est</p>
+          <p id="resultName" class="solo-result-name">—</p>
+          <p class="solo-result-goal">pour : <span id="resultGoal">—</span></p>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <footer class="max-w-6xl mx-auto px-4 pb-10 text-xs text-gray-500">
-    <p>Prototype simple. Envie d'animations, sons, exclusions, probabilités…? Dites-moi 🙂</p>
-  </footer>
-
-  <!-- Menu Modal (copié du modèle) -->
-  <div class="group invisible relative z-[10000] opacity-0 transition-all duration-300 target:visible target:opacity-100" aria-labelledby="menu-title" role="dialog" aria-modal="true" id="menu">
-    <div class="fixed inset-0 z-10 overflow-y-auto">
-      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <a href="#" class="backdrop-blur-sm fixed inset-0 block cursor-default bg-black/50 transition-opacity"><span class="sr-only">Fermer</span></a>
-        <div class="relative scale-90 transform overflow-hidden rounded-lg bg-white dark:bg-gray-900 text-left opacity-0 shadow-xl transition-all duration-300 group-target:scale-100 group-target:opacity-100 sm:my-8 w-full sm:max-w-lg">
-          <div class="bg-white dark:bg-gray-900 px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-            <div class="sm:flex sm:items-start">
-              <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-pink-100/40 dark:bg-pink-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                <span class="text-pink-600">✨</span>
-              </div>
-              <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white" id="menu-title">Roue</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">Navigation rapide</p>
-              </div>
-            </div>
-            <div class="flex flex-col gap-y-2 mt-4">
-              <a href="#" class="rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-800 hover:bg-gray-50 dark:hover:bg-gray-950 inline-flex items-center">Accueil</a>
-              <a href="#params" class="rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-800 hover:bg-gray-50 dark:hover:bg-gray-950 inline-flex items-center" onclick="showParams(); location.hash=''; return false;">Paramètres</a>
-              <a href="#" class="rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-800 hover:bg-gray-50 dark:hover:bg-gray-950 inline-flex items-center" onclick="showMultiplayer(); location.hash=''; return false;">🎮 Multijoueur</a>
-            </div>
-
-            <!-- Panneau de paramètres complet (caché par défaut, affiché quand on clique Paramètres) -->
-            <div id="paramsPanel" class="mt-6 border-t border-gray-200 dark:border-gray-800 pt-4" style="display:none;">
-              <h4 class="text-base font-bold text-gray-900 dark:text-white mb-3">Paramètres de la roue</h4>
-              <div class="space-y-3">
-                <div>
-                  <label for="goalInput" class="block text-sm font-medium mb-1">Objectif</label>
-                  <input id="goalInput" type="text" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Ex: Qui présente la réunion ?" />
-                </div>
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label for="namesInput" class="block text-sm font-medium">Prénoms (1 par ligne)</label>
-                    <button id="shuffleNames" class="text-xs px-2 py-1 rounded-md border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">Mélanger</button>
-                  </div>
-                  <textarea id="namesInput" rows="8" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Alice
-Bob
-Carla
-David
-Emma
-Farid"></textarea>
-                  <p class="text-xs text-gray-500 mt-1">Astuce: vous pouvez aussi coller des prénoms séparés par des virgules.</p>
-                </div>
-                <details class="mt-2">
-                  <summary class="cursor-pointer text-sm font-medium select-none">Options avancées</summary>
-                  <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
-                    <label class="flex items-center justify-between gap-3">Durée (s)
-                      <input id="durationInput" type="number" min="2" max="12" step="0.5" class="w-24 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1" value="5" />
-                    </label>
-                    <label class="flex items-center justify-between gap-3">Tours min.
-                      <input id="minSpinsInput" type="number" min="3" max="15" class="w-24 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1" value="5" />
-                    </label>
-                  </div>
-                </details>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                  <button id="saveBtn" class="px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-sm font-semibold">Sauvegarder</button>
-                  <button id="clearBtn" class="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm">Effacer</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Panneau Multijoueur -->
-            <div id="multiplayerPanel" class="mt-6 border-t border-gray-200 dark:border-gray-800 pt-4" style="display:none;">
-              <h4 class="text-base font-bold text-gray-900 dark:text-white mb-3">🎮 Mode Multijoueur</h4>
-              
-              <!-- Statut connexion -->
-              <div id="connectionStatus" class="mb-3 p-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 text-xs text-yellow-800 dark:text-yellow-200">
-                ⏳ Connexion au serveur...
-              </div>
-
-              <!-- Choix: Host ou Join -->
-              <div id="multiChoice" class="space-y-3">
-                <button id="createSessionBtn" class="w-full px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-sm font-semibold">Créer une session (Host)</button>
-                <div class="text-center text-xs text-gray-500">ou</div>
-                <div>
-                  <input id="joinCodeInput" type="text" maxlength="6" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-center font-mono text-lg" placeholder="000000" />
-                  <button id="joinSessionBtn" class="w-full mt-2 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Rejoindre une session</button>
-                </div>
-              </div>
-
-              <!-- Écran Host -->
-              <div id="hostScreen" class="space-y-3" style="display:none;">
-                <div class="p-4 rounded-lg bg-pink-50 dark:bg-pink-900/20 text-center">
-                  <div class="text-xs text-gray-600 dark:text-gray-400 mb-1">Code de session</div>
-                  <div id="sessionCode" class="text-3xl font-bold font-mono text-pink-600 dark:text-pink-400">------</div>
-                  <div class="text-xs text-gray-500 mt-1">Partagez ce code avec les participants</div>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium mb-1">Objectif de la roue</label>
-                  <input id="multiObjective" type="text" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="Ex: Qui présente ?" />
-                </div>
-                <div>
-                  <div class="text-sm font-medium mb-2">Participants (<span id="participantCount">0</span>)</div>
-                  <div id="participantList" class="space-y-1 max-h-40 overflow-y-auto"></div>
-                </div>
-                <button id="launchWheelBtn" class="w-full px-3 py-3 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed" disabled>🚀 Lancer la roue</button>
-                <button id="leaveSessionBtn" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm">Quitter</button>
-              </div>
-
-              <!-- Écran Participant -->
-              <div id="participantScreen" class="space-y-3" style="display:none;">
-                <div class="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-center">
-                  <div class="text-xs text-gray-600 dark:text-gray-400 mb-1">Session</div>
-                  <div id="joinedSessionCode" class="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">------</div>
-                </div>
-                <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <div class="text-xs text-gray-600 dark:text-gray-400">Objectif</div>
-                  <div id="displayObjective" class="text-sm font-semibold">—</div>
-                </div>
-                <div>
-                  <div class="text-sm font-medium mb-2">Participants (<span id="participantCount2">0</span>)</div>
-                  <div id="participantList2" class="space-y-1 max-h-40 overflow-y-auto"></div>
-                </div>
-                <div class="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 text-center text-sm">
-                  ⏳ En attente du lancement par le host...
-                </div>
-                <button id="leaveSessionBtn2" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm">Quitter</button>
-              </div>
-
-              <!-- Modal Nom -->
-              <div id="nameModal" class="hidden fixed inset-0 z-[10001] bg-black/50 flex items-center justify-center p-4">
-                <div class="bg-white dark:bg-gray-900 rounded-lg p-6 max-w-sm w-full">
-                  <h3 class="text-lg font-bold mb-3">Entrez votre nom</h3>
-                  <input id="playerNameInput" type="text" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm mb-3" placeholder="Votre prénom" />
-                  <button id="confirmNameBtn" class="w-full px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-semibold">Valider</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="bg-gray-50 dark:bg-gray-800 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-            <a href="#" class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-2 text-base font-medium text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-950 focus:outline-none focus:ring-2 focus:ring-pink-600 focus:ring-offset-2 sm:ml-3 sm:mt-0 sm:w-auto sm:text-sm">Fermer</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- Menu bas, façon app iOS -->
+  <nav class="bottom-nav bottom-nav-4" aria-label="Navigation principale">
+    <a class="tab-btn" href="multiplayer.html">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 4.5M12 12 5.5 16.5M12 12h9"/></svg></span>
+      <span class="tab-label">Jouer</span>
+    </a>
+    <a class="tab-btn" href="multiplayer.html?tab=sessions">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></span>
+      <span class="tab-label">Sessions</span>
+    </a>
+    <span class="tab-btn is-active" aria-current="page">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.4 8-5.4s6.5 1.8 8 5.4"/></svg></span>
+      <span class="tab-label">Solo</span>
+    </span>
+    <a class="tab-btn" href="multiplayer.html?tab=settings">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></span>
+      <span class="tab-label">Réglages</span>
+    </a>
+  </nav>
 
   <script>
-    // Thème sombre clair simple (comme le modèle, en version light)
-    const THEME_KEY = 'roue_dark_mode';
-    function applyInitialTheme(){
-      try{
-        const saved = localStorage.getItem(THEME_KEY);
-        if (!saved || saved === 'dark') { document.documentElement.setAttribute('data-theme','dark'); document.body.classList.add('dark'); }
-      }catch(e){}
-    }
-    function cycleTheme(){
-      const isDark = document.body.classList.contains('dark');
-      if (isDark){ document.body.classList.remove('dark'); localStorage.setItem(THEME_KEY,'light'); }
-      else { document.body.classList.add('dark'); localStorage.setItem(THEME_KEY,'dark'); }
-    }
-    function showParams(){
-      const panel = document.getElementById('paramsPanel');
-      if (panel) panel.style.display = 'block';
-    }
-    applyInitialTheme();
-
-    // Synchroniser goalInputMain avec goalInput (dans les paramètres)
-    document.addEventListener('DOMContentLoaded', function(){
-      const mainGoal = document.getElementById('goalInputMain');
-      const paramsGoal = document.getElementById('goalInput');
-      const openBtn = document.getElementById('openParamsBtn');
-
-      // Charger l'objectif depuis localStorage au démarrage
-      try{
-        const saved = localStorage.getItem('roue_demo:goal');
-        if (saved && mainGoal) mainGoal.value = saved;
-        if (saved && paramsGoal) paramsGoal.value = saved;
-      }catch(e){}
-
-      // Sync mainGoal -> paramsGoal
-      mainGoal && mainGoal.addEventListener('input', function(){
-        if (paramsGoal) paramsGoal.value = mainGoal.value;
+    // Même thème que la page multijoueur (clé partagée)
+    (function () {
+      const html = document.documentElement;
+      const toggle = document.getElementById('themeToggle');
+      function updateIcon() {
+        toggle.querySelector('span').textContent = html.classList.contains('dark') ? '☀️' : '🌙';
+      }
+      if (localStorage.getItem('theme') === 'dark' ||
+          (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        html.classList.add('dark');
+      }
+      toggle.addEventListener('click', () => {
+        html.classList.toggle('dark');
+        localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+        updateIcon();
       });
-
-      // Bouton "Mettre à jour les personnes" ouvre le menu avec params
-      openBtn && openBtn.addEventListener('click', function(){
-        location.hash = '#menu';
-        setTimeout(showParams, 100);
-      });
-    });
+      updateIcon();
+    })();
   </script>
-
   <script src="app.js"></script>
-  <script src="multiplayer.js"></script>
   <script src="pwa.js"></script>
 </body>
 </html>
