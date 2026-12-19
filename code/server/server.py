@@ -43,53 +43,63 @@ import struct
 import zlib
 
 _ICON_CACHE = {}
-_ICON_COLORS = [(236,72,153),(139,92,246),(59,130,246),(6,182,212),
-                (16,185,129),(245,158,11),(244,63,94),(132,204,22)]
+# Palette du design "affiche" : papier crème, encre, couleurs franches.
+_ICON_PAPER = (246, 241, 231)
+_ICON_INK = (22, 19, 14)
+_ICON_COLORS = [(255,77,46),(255,200,0),(36,56,255),(10,122,75),
+                (255,138,0),(159,216,255),(246,241,231),(22,19,14)]
 
 def _icon_png(size, maskable=False):
-    """Dessine la roue pixel par pixel et renvoie un PNG."""
+    """Dessine l'icône PWA (roue style affiche) pixel par pixel, renvoie un PNG."""
     key = (size, maskable)
     if key in _ICON_CACHE:
         return _ICON_CACHE[key]
     cx = cy = size / 2
-    radius = size * (0.34 if maskable else 0.385)
-    ring = size * 0.022
+    radius = size * (0.335 if maskable else 0.375)
+    ring = max(3, size * 0.016)
     hub = size * 0.105
-    hub_core = size * 0.047
-    pointer_half = size * 0.075
-    pointer_top = cy - radius - size * 0.085
-    pointer_bottom = pointer_top + size * 0.13
+    hub_core = size * 0.045
+    pointer_half = size * 0.07
+    pointer_top = cy - radius - size * 0.09
+    pointer_bottom = pointer_top + size * 0.125
+    shadow_off = size * 0.022
+    dot_step = max(8, size // 23)
     rows = []
     for y in range(size):
         row = bytearray()
-        t = y / size
-        bg = (int(36 + (11 - 36) * t), int(18 + (10 - 18) * t), int(67 + (26 - 67) * t))
         for x in range(size):
-            r, g, b = bg
-            # halos colorés
-            if (x - size * 0.12) ** 2 + (y + size * 0.05) ** 2 < (size * 0.42) ** 2:
-                r, g, b = (r + 236) // 2, (g + 72) // 2, (b + 153) // 2
-            if (x - size * 0.92) ** 2 + (y + size * 0.05) ** 2 < (size * 0.42) ** 2:
-                r, g, b = (r + 99) // 2, (g + 102) // 2, (b + 241) // 2
+            # papier crème à pois, comme le fond du site
+            r, g, b = _ICON_PAPER
+            if x % dot_step == 0 and y % dot_step == 0:
+                r, g, b = (214, 205, 188)
+            # ombre dure décalée de la roue
+            if math.hypot(x - cx - shadow_off, y - cy - shadow_off) <= radius + ring:
+                r, g, b = _ICON_INK
             dx, dy = x - cx, y - cy
             dist = math.hypot(dx, dy)
             if dist <= radius + ring:
                 if dist > radius:
-                    r, g, b = 255, 255, 255
+                    r, g, b = _ICON_INK
                 else:
                     angle = (math.degrees(math.atan2(dy, dx)) + 90) % 360
                     r, g, b = _ICON_COLORS[int(angle // 45) % 8]
-                    if angle % 45 < 1.6:
-                        r, g, b = 255, 255, 255
+                    if angle % 45 < 2.2:
+                        r, g, b = _ICON_INK
+                if dist <= hub + ring:
+                    r, g, b = _ICON_INK
                 if dist <= hub:
-                    r, g, b = 255, 255, 255
+                    r, g, b = _ICON_PAPER
                 if dist <= hub_core:
-                    r, g, b = 124, 58, 237
-            # pointeur doré en haut
+                    r, g, b = (255, 77, 46)
+            # pointeur encre en haut, bordé de papier
+            if pointer_top - ring <= y <= pointer_bottom:
+                half = pointer_half * (pointer_bottom - y) / (pointer_bottom - pointer_top) + ring
+                if abs(x - cx) <= half:
+                    r, g, b = _ICON_PAPER
             if pointer_top <= y <= pointer_bottom:
                 half = pointer_half * (pointer_bottom - y) / (pointer_bottom - pointer_top)
                 if abs(x - cx) <= half:
-                    r, g, b = 251, 191, 36
+                    r, g, b = _ICON_INK
             row += bytes((r, g, b))
         rows.append(b'\x00' + bytes(row))
     raw = b''.join(rows)
