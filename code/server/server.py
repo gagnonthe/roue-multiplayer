@@ -5,7 +5,7 @@ Serveur Flask-SocketIO pour la roue multi-joueurs
 Lancer avec: python server.py
 """
 
-from flask import Flask, send_from_directory, request
+from flask import Flask, send_from_directory, request, Response
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from flask_cors import CORS
 import random
@@ -35,6 +35,88 @@ def generate_code():
 def index():
     """Sert la page principale"""
     return send_from_directory('..', 'index.html')
+
+
+# --- Icônes PWA générées par le serveur (aucun fichier binaire dans le dépôt) ---
+import math
+import struct
+import zlib
+
+_ICON_CACHE = {}
+_ICON_COLORS = [(236,72,153),(139,92,246),(59,130,246),(6,182,212),
+                (16,185,129),(245,158,11),(244,63,94),(132,204,22)]
+
+def _icon_png(size, maskable=False):
+    """Dessine la roue pixel par pixel et renvoie un PNG."""
+    key = (size, maskable)
+    if key in _ICON_CACHE:
+        return _ICON_CACHE[key]
+    cx = cy = size / 2
+    radius = size * (0.34 if maskable else 0.385)
+    ring = size * 0.022
+    hub = size * 0.105
+    hub_core = size * 0.047
+    pointer_half = size * 0.075
+    pointer_top = cy - radius - size * 0.085
+    pointer_bottom = pointer_top + size * 0.13
+    rows = []
+    for y in range(size):
+        row = bytearray()
+        t = y / size
+        bg = (int(36 + (11 - 36) * t), int(18 + (10 - 18) * t), int(67 + (26 - 67) * t))
+        for x in range(size):
+            r, g, b = bg
+            # halos colorés
+            if (x - size * 0.12) ** 2 + (y + size * 0.05) ** 2 < (size * 0.42) ** 2:
+                r, g, b = (r + 236) // 2, (g + 72) // 2, (b + 153) // 2
+            if (x - size * 0.92) ** 2 + (y + size * 0.05) ** 2 < (size * 0.42) ** 2:
+                r, g, b = (r + 99) // 2, (g + 102) // 2, (b + 241) // 2
+            dx, dy = x - cx, y - cy
+            dist = math.hypot(dx, dy)
+            if dist <= radius + ring:
+                if dist > radius:
+                    r, g, b = 255, 255, 255
+                else:
+                    angle = (math.degrees(math.atan2(dy, dx)) + 90) % 360
+                    r, g, b = _ICON_COLORS[int(angle // 45) % 8]
+                    if angle % 45 < 1.6:
+                        r, g, b = 255, 255, 255
+                if dist <= hub:
+                    r, g, b = 255, 255, 255
+                if dist <= hub_core:
+                    r, g, b = 124, 58, 237
+            # pointeur doré en haut
+            if pointer_top <= y <= pointer_bottom:
+                half = pointer_half * (pointer_bottom - y) / (pointer_bottom - pointer_top)
+                if abs(x - cx) <= half:
+                    r, g, b = 251, 191, 36
+            row += bytes((r, g, b))
+        rows.append(b'\x00' + bytes(row))
+    raw = b''.join(rows)
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    png = (b'\x89PNG\r\n\x1a\n'
+           + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0))
+           + chunk(b'IDAT', zlib.compress(raw, 6))
+           + chunk(b'IEND', b''))
+    _ICON_CACHE[key] = png
+    return png
+
+@app.route('/icons/<name>')
+def serve_icon(name):
+    """Sert les icônes PWA générées à la volée."""
+    icons = {
+        'icon-192.png': (192, False),
+        'icon-512.png': (512, False),
+        'icon-maskable-512.png': (512, True),
+        'apple-touch-icon.png': (180, False),
+    }
+    if name not in icons:
+        return ('Not found', 404)
+    size, maskable = icons[name]
+    response = Response(_icon_png(size, maskable), mimetype='image/png')
+    response.headers['Cache-Control'] = 'public, max-age=604800'
+    return response
 
 @app.route('/<path:path>')
 def serve_static(path):
