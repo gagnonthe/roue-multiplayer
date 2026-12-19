@@ -2,7 +2,7 @@
 // Stratégie : réseau d'abord pour les pages et le code (toujours la dernière
 // version quand il y a du réseau), cache en secours hors ligne.
 // Le temps réel Socket.IO n'est jamais intercepté.
-const CACHE = 'roue-des-prenoms-v1';
+const CACHE = 'roue-des-prenoms-v2';
 const SHELL = [
   './',
   './index.html',

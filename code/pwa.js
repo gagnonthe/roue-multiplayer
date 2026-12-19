@@ -26,7 +26,7 @@
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredPrompt = event;
-    showInstallButton('📲 Installer l\'app', async () => {
+    showInstallButton('Installer l\'app', async () => {
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
       await deferredPrompt.userChoice.catch(() => {});
@@ -42,7 +42,7 @@
   // iPhone / iPad : pas d'invite automatique, on guide vers Partager.
   const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
   if (isIOS) {
-    showInstallButton('📲 Ajouter à l\'écran d\'accueil', () => {
+    showInstallButton('Ajouter à l\'écran d\'accueil', () => {
       alert('Dans Safari : touche le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ».');
     });
   }

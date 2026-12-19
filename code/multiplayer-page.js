@@ -234,7 +234,7 @@ function updateParticipantLists(participants) {
       <span class="participant-avatar" style="background:${avatarColors[i % avatarColors.length]}">${escapeHtml((p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
       <span class="min-w-0">
         <span class="participant-name">${escapeHtml(p.name)}</span>
-        <span class="participant-role">${p.is_host ? '👑 Host' : 'Joueur'}</span>
+        <span class="participant-role">${p.is_host ? 'HOST' : 'Joueur'}</span>
       </span>
     </div>
   `).join('');
@@ -389,17 +389,14 @@ function spinWheel(names, winnerIndex) {
     const cy = size / 2;
     const radius = size * 0.42;
     
-    // Fond gradient
-    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    grad.addColorStop(0, '#fce7f3');
-    grad.addColorStop(1, '#f3e8ff');
-    ctx.fillStyle = grad;
+    // Fond papier
+    ctx.fillStyle = '#f6f1e7';
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
     
     // Segments
-    const palette = ['#f472b6','#60a5fa','#34d399','#f59e0b','#a78bfa','#fb7185','#22d3ee','#84cc16'];
+    const palette = ['#ff4d2e','#ffc800','#2438ff','#0a7a4b','#ff8a00','#9fd8ff','#f6f1e7','#16130e'];
     
     for (let i = 0; i < n; i++) {
       const start = currentAngle + i * slice;
@@ -409,9 +406,10 @@ function spinWheel(names, winnerIndex) {
       ctx.arc(cx, cy, radius, start, end);
       ctx.closePath();
       ctx.fillStyle = palette[i % palette.length];
-      ctx.globalAlpha = 0.92;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#16130e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
       
       // Texte
       const label = names[i] || '—';
@@ -420,19 +418,27 @@ function spinWheel(names, winnerIndex) {
       const mid = start + slice / 2;
       ctx.rotate(mid);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#111827';
-      ctx.font = '600 16px system-ui, sans-serif';
-      ctx.fillText(label, radius - 14, 6);
+      const darkSegment = ['#2438ff', '#0a7a4b', '#16130e'].includes(palette[i % palette.length]);
+      ctx.fillStyle = darkSegment ? '#f6f1e7' : '#16130e';
+      ctx.font = '800 16px system-ui, sans-serif';
+      ctx.fillText(label.toUpperCase(), radius - 14, 6);
       ctx.restore();
     }
     
+    // Anneau extérieur
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = '#16130e';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
     // Cercle central
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.16, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f6f1e7';
     ctx.fill();
-    ctx.strokeStyle = '#f472b6';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#16130e';
+    ctx.lineWidth = 4;
     ctx.stroke();
   }
   
@@ -511,7 +517,7 @@ function showFinalNameOverlay(winnerName, isWinner) {
   wheelContainer.classList.remove('hidden');
   wheelContainer.innerHTML = `
     <div class="result-card">
-      <div class="result-emoji">${isWinner ? '😱' : '🎉'}</div>
+      <div class="result-emoji">${isWinner ? 'AÏE.' : '★'}</div>
       <h2 class="result-title">${isWinner ? "C'est toi !" : 'Le perdant est'}</h2>
       <p class="result-name">${escapeHtml(winnerName)}</p>
       <button id="replayBtnFinal" class="btn btn-white">Rejouer</button>
@@ -624,7 +630,7 @@ async function copyInviteLink() {
   const feedback = document.getElementById('inviteFeedback');
   try {
     await navigator.clipboard.writeText(inviteUrl());
-    if (feedback) feedback.textContent = '✅ Lien copié, envoie-le à tes amis !';
+    if (feedback) feedback.textContent = 'Lien copié. Envoie-le.';
   } catch (e) {
     if (feedback) feedback.textContent = inviteUrl();
   }
@@ -718,13 +724,13 @@ socket?.on?.('active_sessions', (payload) => {
   listEl.innerHTML = sessions.map(s => {
     const count = s.participants_count || 0;
     const spinning = s.spinning ? '<span class="session-live"> · en cours</span>' : '';
-    const objective = s.objective ? `<div class="session-card-meta">🎯 ${escapeHtml(s.objective)}</div>` : '';
+    const objective = s.objective ? `<div class="session-card-meta">Objectif : ${escapeHtml(s.objective)}</div>` : '';
     return `
       <div class="session-card">
         <div class="min-w-0">
-          <div class="session-card-host">👑 ${escapeHtml(s.host_name || 'Host')}${spinning}</div>
+          <div class="session-card-host">${escapeHtml(s.host_name || 'Host')}${spinning}</div>
           ${objective}
-          <div class="session-card-meta">👥 ${count} joueur(s)</div>
+          <div class="session-card-meta">${count} joueur(s)</div>
         </div>
         <button data-code="${s.code}" class="joinWithoutCodeBtn btn btn-blue btn-small">Rejoindre</button>
       </div>

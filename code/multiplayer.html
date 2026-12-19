@@ -12,7 +12,7 @@
   <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0b0a1a" />
+  <meta name="theme-color" content="#f6f1e7" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,10 +26,10 @@
   <header class="app-header">
     <div class="app-header-inner">
       <a href="index.html" class="brand" aria-label="Roue des prénoms, accueil">
-        <span class="brand-mark" aria-hidden="true">🎡</span>
+        <span class="brand-mark" aria-hidden="true">R.</span>
         <span class="brand-text">
           <span class="brand-title">Roue des prénoms</span>
-          <span class="brand-subtitle">Multijoueur en temps réel</span>
+          <span class="brand-subtitle">Multijoueur — temps réel</span>
         </span>
       </a>
       <button id="themeToggle" class="icon-button" aria-label="Changer de thème" title="Changer de thème">
@@ -53,16 +53,18 @@
     <!-- Écran de choix -->
     <div id="choiceScreen" class="fade-in">
       <div class="hero">
-        <p class="eyebrow">À plusieurs, en direct</p>
-        <h2 class="hero-title">Qui va être<br><span>choisi par la roue ?</span></h2>
-        <p class="hero-subtitle">Crée une session, envoie le lien à tes amis, et laissez le hasard décider.</p>
+        <p class="eyebrow">Le tirage au sort, mais en groupe</p>
+        <h2 class="hero-title">La roue<br><span>décide.</span></h2>
+        <p class="hero-subtitle">Crée une session, envoie le lien, tourne la roue. Celui qui tombe dessus assume.</p>
       </div>
+
+      <div class="ticker" aria-hidden="true"><div class="ticker-track">CRÉE — INVITE — TOURNE — ASSUME — CRÉE — INVITE — TOURNE — ASSUME — CRÉE — INVITE — TOURNE — ASSUME —&nbsp;</div></div>
 
       <div class="mode-grid">
         <section class="glass-card mode-card">
-          <div class="mode-icon mode-icon-host" aria-hidden="true">👑</div>
+          <div class="mode-icon mode-icon-host" aria-hidden="true">01</div>
           <h3>Créer une session</h3>
-          <p>Tu deviens le host, tu invites tes amis et tu lances la roue.</p>
+          <p>Tu es le host. Tu invites, tu fixes l'objectif, tu lances.</p>
           <div class="field-stack">
             <input id="hostNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="go" class="field" placeholder="Ton prénom" />
             <button id="createSessionBtn" class="btn btn-primary">Créer une session</button>
@@ -70,9 +72,9 @@
         </section>
 
         <section class="glass-card mode-card">
-          <div class="mode-icon mode-icon-join" aria-hidden="true">🎮</div>
+          <div class="mode-icon mode-icon-join" aria-hidden="true">02</div>
           <h3>Rejoindre</h3>
-          <p>Entre le code partagé par le host, ou ouvre directement son lien.</p>
+          <p>Un code à 4 chiffres, ou le lien du host. C'est tout.</p>
           <div class="field-stack">
             <input id="playerNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="next" class="field" placeholder="Ton prénom" />
             <input id="joinCodeInput" type="text" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" class="field field-code" placeholder="0000" aria-label="Code de session à 4 chiffres" />
@@ -94,7 +96,7 @@
       </section>
 
       <details class="glass-card config-card">
-        <summary>⚙️ Configuration serveur</summary>
+        <summary>Configuration serveur</summary>
         <div class="config-body">
           <label for="serverUrlInput">Adresse du serveur</label>
           <div class="config-row">
@@ -116,31 +118,31 @@
           <div id="sessionCode" class="session-code">------</div>
           <p class="code-help">Partage ce code avec tes amis, ou envoie-leur le lien d'invitation.</p>
           <div class="invite-actions">
-            <button id="copyInviteBtn" class="btn btn-white">📋 Copier le lien d'invitation</button>
-            <button id="shareInviteBtn" class="btn btn-glass">↗️ Partager</button>
+            <button id="copyInviteBtn" class="btn btn-white">Copier le lien d'invitation</button>
+            <button id="shareInviteBtn" class="btn btn-glass">Partager</button>
           </div>
           <p id="inviteFeedback" class="invite-feedback" role="status" aria-live="polite"></p>
         </section>
 
         <section class="glass-card panel">
-          <label class="panel-title" for="multiObjective">🎯 Objectif de la roue</label>
+          <label class="panel-title" for="multiObjective">Objectif de la roue</label>
           <input id="multiObjective" type="text" maxlength="90" class="field" placeholder="Ex : Qui présente la réunion ?" />
         </section>
 
         <section class="glass-card panel">
           <div class="card-heading">
-            <h3>👥 Participants</h3>
+            <h3>Participants</h3>
             <span id="participantCount" class="count-badge">0</span>
           </div>
           <div id="participantList" class="participants-grid"></div>
           <div id="noParticipants" class="waiting-note">
-            <span aria-hidden="true">⏳</span>
+            <span aria-hidden="true">…</span>
             <p>En attente de joueurs…</p>
           </div>
         </section>
 
         <div class="action-grid">
-          <button id="launchWheelBtn" class="btn btn-launch" disabled>🚀 Lancer la roue</button>
+          <button id="launchWheelBtn" class="btn btn-launch" disabled>Lancer la roue</button>
           <button id="leaveSessionBtn" class="btn btn-ghost">Quitter</button>
         </div>
       </div>
@@ -152,19 +154,19 @@
         <section class="code-panel code-panel-blue">
           <p class="code-label">Tu es dans la session</p>
           <div id="joinedSessionCode" class="session-code">------</div>
-          <p class="objective-line"><span aria-hidden="true">🎯</span> <span id="displayObjective">En attente de l'objectif…</span></p>
+          <p class="objective-line">Objectif : <span id="displayObjective">En attente de l'objectif…</span></p>
         </section>
 
         <section class="glass-card panel">
           <div class="card-heading">
-            <h3>👥 Participants</h3>
+            <h3>Participants</h3>
             <span id="participantCount2" class="count-badge count-badge-blue">0</span>
           </div>
           <div id="participantList2" class="participants-grid"></div>
         </section>
 
         <section class="waiting-panel">
-          <div class="waiting-emoji" aria-hidden="true">⏳</div>
+          <div class="waiting-emoji" aria-hidden="true">…</div>
           <p>En attente du lancement par le host…</p>
         </section>
 
@@ -176,7 +178,7 @@
 
   <footer class="app-footer">
     <span>Roue des prénoms</span>
-    <span>Le hasard décide, vous assumez.</span>
+    <span>Pas de contestation possible.</span>
   </footer>
 
   <!-- Zone roue (plein écran) -->
