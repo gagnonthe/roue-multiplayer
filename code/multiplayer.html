@@ -2,214 +2,184 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mode Multijoueur - Roue</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Roue des prénoms — Multijoueur</title>
+  <meta name="description" content="Crée une session, invite tes amis et laisse la roue choisir." />
   <script>
     window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
-  <link rel="icon" href="data:," />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎡</text></svg>" />
   <meta name="color-scheme" content="light dark">
-  <style>
-    @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(236, 72, 153, 0.5); } 50% { box-shadow: 0 0 40px rgba(236, 72, 153, 0.8); } }
-    .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px);} to { opacity: 1; transform: translateY(0);} }
-    .fade-in { animation: fadeIn 0.5s ease-out; }
-  </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-gray-900 text-gray-900 dark:text-gray-100">
-  
-  <!-- Header -->
-  <header class="border-b border-gray-200/50 dark:border-gray-800 bg-white/80 dark:bg-gray-950/60 backdrop-blur sticky top-0 z-50">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <a href="index.html" class="text-2xl">🎡</a>
-        <div>
-          <h1 class="text-xl font-extrabold tracking-tight">Mode Multijoueur</h1>
-          <p class="text-xs text-gray-500 dark:text-gray-400">Jouez à plusieurs en temps réel</p>
-        </div>
-      </div>
-      <button id="themeToggle" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
-        <span class="text-xl">🌙</span>
+<body class="multiplayer-page">
+
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a href="index.html" class="brand" aria-label="Roue des prénoms, accueil">
+        <span class="brand-mark" aria-hidden="true">🎡</span>
+        <span class="brand-text">
+          <span class="brand-title">Roue des prénoms</span>
+          <span class="brand-subtitle">Multijoueur en temps réel</span>
+        </span>
+      </a>
+      <button id="themeToggle" class="icon-button" aria-label="Changer de thème" title="Changer de thème">
+        <span>🌙</span>
       </button>
     </div>
   </header>
 
-  <!-- Statut connexion -->
-  <div class="max-w-6xl mx-auto px-4 mt-4">
-    <div id="connectionStatus" class="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 text-sm text-center">
-      ⏳ Connexion au serveur...
+  <div class="page-shell">
+    <div id="connectionStatus" class="connection-status is-waiting" role="status">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Connexion au serveur…</span>
     </div>
-    
-    <!-- Lien d'aide si connexion échoue -->
-    <div id="helpLink" class="hidden mt-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
-      <p class="text-sm text-blue-800 dark:text-blue-200 mb-2">
-        ⚠️ <strong>Impossible de se connecter ?</strong> Vérifie l'URL du serveur dans la config ci-dessous.
-      </p>
+    <div id="helpLink" class="help-card hidden">
+      <p>⚠️ <strong>Impossible de se connecter ?</strong> Vérifie l'URL du serveur dans la configuration ci-dessous.</p>
     </div>
   </div>
 
-  <main class="max-w-6xl mx-auto px-4 py-8">
-    
-    <!-- Écran de choix (default) -->
+  <main class="page-shell main-content">
+
+    <!-- Écran de choix -->
     <div id="choiceScreen" class="fade-in">
-      <div class="text-center mb-12">
-        <h2 class="text-4xl font-extrabold mb-3 bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 bg-clip-text text-transparent">Prêt à jouer ?</h2>
-        <p class="text-gray-600 dark:text-gray-300">Créez une session ou rejoignez vos amis</p>
+      <div class="hero">
+        <p class="eyebrow">À plusieurs, en direct</p>
+        <h2 class="hero-title">Qui va être<br><span>choisi par la roue ?</span></h2>
+        <p class="hero-subtitle">Crée une session, envoie le lien à tes amis, et laissez le hasard décider.</p>
       </div>
 
-      <div class="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-        <!-- Créer une session -->
-        <div class="bg-white dark:bg-gray-950 rounded-3xl shadow-xl p-8 border border-pink-200/30 dark:border-pink-500/30 hover:shadow-2xl transition-all">
-          <div class="text-6xl mb-4 text-center">👑</div>
-          <h3 class="text-2xl font-bold mb-3 text-center">Créer une session</h3>
-          <p class="text-gray-600 dark:text-gray-400 text-sm mb-6 text-center">Devenez le host et invitez vos amis</p>
-          
-          <div class="space-y-3">
-            <input id="hostNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="go" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Votre prénom" />
-            <button id="createSessionBtn" class="w-full px-4 py-3 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
-              Créer une session
-            </button>
+      <div class="mode-grid">
+        <section class="glass-card mode-card">
+          <div class="mode-icon mode-icon-host" aria-hidden="true">👑</div>
+          <h3>Créer une session</h3>
+          <p>Tu deviens le host, tu invites tes amis et tu lances la roue.</p>
+          <div class="field-stack">
+            <input id="hostNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="go" class="field" placeholder="Ton prénom" />
+            <button id="createSessionBtn" class="btn btn-primary">Créer une session</button>
           </div>
-        </div>
+        </section>
 
-        <!-- Rejoindre une session -->
-        <div class="bg-white dark:bg-gray-950 rounded-3xl shadow-xl p-8 border border-blue-200/30 dark:border-blue-500/30 hover:shadow-2xl transition-all">
-          <div class="text-6xl mb-4 text-center">🎮</div>
-          <h3 class="text-2xl font-bold mb-3 text-center">Rejoindre</h3>
-          <p class="text-gray-600 dark:text-gray-400 text-sm mb-6 text-center">Entrez le code partagé par le host</p>
-          
-          <div class="space-y-3">
-            <input id="playerNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="next" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Votre prénom" />
-            <input id="joinCodeInput" type="text" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-center font-mono text-2xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0000" />
-            <button id="joinSessionBtn" class="w-full px-4 py-3 rounded-lg bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
-              Rejoindre la session
-            </button>
+        <section class="glass-card mode-card">
+          <div class="mode-icon mode-icon-join" aria-hidden="true">🎮</div>
+          <h3>Rejoindre</h3>
+          <p>Entre le code partagé par le host, ou ouvre directement son lien.</p>
+          <div class="field-stack">
+            <input id="playerNameInput" type="text" autocomplete="name" maxlength="24" enterkeyhint="next" class="field" placeholder="Ton prénom" />
+            <input id="joinCodeInput" type="text" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" class="field field-code" placeholder="0000" aria-label="Code de session à 4 chiffres" />
+            <button id="joinSessionBtn" class="btn btn-blue">Rejoindre la session</button>
           </div>
-        </div>
+        </section>
       </div>
 
-      <!-- Sessions actives (rejoindre sans code) -->
-      <div id="activeSessionsSection" class="max-w-4xl mx-auto mt-10 bg-white dark:bg-gray-950 rounded-2xl shadow-lg border border-gray-200/50 dark:border-gray-800 p-6">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-bold">Sessions en cours (rejoindre sans code)</h3>
-          <button id="refreshSessionsBtn" class="px-3 py-2 rounded-md border border-gray-300 dark:border-gray-700 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">Rafraîchir</button>
-        </div>
-        <div id="activeSessionsList" class="grid sm:grid-cols-2 gap-4"></div>
-        <p id="noActiveSessions" class="text-sm text-gray-500 mt-2">Aucune session active pour le moment.</p>
-      </div>
-
-      <!-- Config serveur -->
-      <div class="mt-12 max-w-md mx-auto">
-        <details class="bg-white/50 dark:bg-gray-950/50 rounded-lg p-4 backdrop-blur">
-          <summary class="cursor-pointer text-sm font-medium text-gray-600 dark:text-gray-400 select-none">⚙️ Configuration serveur</summary>
-          <div class="mt-3">
-            <label class="block text-xs font-medium mb-1">Adresse du serveur</label>
-            <div class="flex gap-2">
-              <input id="serverUrlInput" type="text" class="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="https://roue-server-6z57.onrender.com" />
-              <button id="saveServerUrlBtn" class="px-3 py-2 rounded-lg bg-gray-800 dark:bg-gray-700 text-white text-xs font-semibold">Enregistrer</button>
-              <button id="testServerUrlBtn" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Tester</button>
-            </div>
-            <p class="text-xs text-gray-500 mt-1">🔒 L'URL du serveur Render est déjà configurée par défaut</p>
-            <p class="text-xs text-gray-500 mt-1">Actuel: <span id="serverUrlCurrent" class="font-mono"></span> <span id="testServerStatus" class="ml-2"></span></p>
+      <section id="activeSessionsSection" class="glass-card sessions-card">
+        <div class="card-heading">
+          <div>
+            <h3>Sessions en cours</h3>
+            <p>Rejoins une partie ouverte, sans code.</p>
           </div>
-        </details>
-      </div>
+          <button id="refreshSessionsBtn" class="btn btn-ghost btn-small">Rafraîchir</button>
+        </div>
+        <div id="activeSessionsList" class="sessions-grid"></div>
+        <p id="noActiveSessions" class="empty-note">Aucune session active pour le moment.</p>
+      </section>
+
+      <details class="glass-card config-card">
+        <summary>⚙️ Configuration serveur</summary>
+        <div class="config-body">
+          <label for="serverUrlInput">Adresse du serveur</label>
+          <div class="config-row">
+            <input id="serverUrlInput" type="text" class="field" placeholder="https://roue-server-6z57.onrender.com" />
+            <button id="saveServerUrlBtn" class="btn btn-dark btn-small">Enregistrer</button>
+            <button id="testServerUrlBtn" class="btn btn-blue btn-small">Tester</button>
+          </div>
+          <p class="config-note">Le serveur Render est déjà configuré par défaut.</p>
+          <p class="config-note">Actuel : <span id="serverUrlCurrent" class="mono"></span> <span id="testServerStatus"></span></p>
+        </div>
+      </details>
     </div>
 
     <!-- Écran Host -->
     <div id="hostScreen" class="hidden fade-in">
-      <div class="max-w-4xl mx-auto">
-        <!-- Code session -->
-        <div class="bg-gradient-to-br from-pink-500 to-purple-600 rounded-3xl shadow-2xl p-8 mb-6 text-white text-center pulse-glow">
-          <p class="text-sm opacity-90 mb-2">Code de session</p>
-          <div id="sessionCode" class="text-7xl font-black font-mono tracking-wider mb-3">------</div>
-          <p class="text-sm opacity-75 mb-4">Partagez ce code avec vos amis, ou envoyez-leur le lien d'invitation</p>
-          <div class="flex items-center justify-center gap-3 flex-wrap">
-            <button id="copyInviteBtn" class="px-5 py-2.5 rounded-xl bg-white text-purple-700 font-bold shadow hover:scale-105 transition-transform">📋 Copier le lien d'invitation</button>
-            <button id="shareInviteBtn" class="px-5 py-2.5 rounded-xl bg-white/20 text-white font-bold shadow hover:scale-105 transition-transform">↗️ Partager</button>
+      <div class="session-shell">
+        <section class="code-panel">
+          <p class="code-label">Code de session</p>
+          <div id="sessionCode" class="session-code">------</div>
+          <p class="code-help">Partage ce code avec tes amis, ou envoie-leur le lien d'invitation.</p>
+          <div class="invite-actions">
+            <button id="copyInviteBtn" class="btn btn-white">📋 Copier le lien d'invitation</button>
+            <button id="shareInviteBtn" class="btn btn-glass">↗️ Partager</button>
           </div>
-          <p id="inviteFeedback" class="text-sm mt-3 h-5" role="status" aria-live="polite"></p>
-        </div>
+          <p id="inviteFeedback" class="invite-feedback" role="status" aria-live="polite"></p>
+        </section>
 
-        <!-- Objectif -->
-        <div class="bg-white dark:bg-gray-950 rounded-2xl shadow-lg p-6 mb-6 border border-gray-200/50 dark:border-gray-800">
-          <label class="block text-lg font-bold mb-3">🎯 Objectif de la roue</label>
-          <input id="multiObjective" type="text" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Ex: Qui présente la réunion ?" />
-        </div>
+        <section class="glass-card panel">
+          <label class="panel-title" for="multiObjective">🎯 Objectif de la roue</label>
+          <input id="multiObjective" type="text" maxlength="90" class="field" placeholder="Ex : Qui présente la réunion ?" />
+        </section>
 
-        <!-- Participants -->
-        <div class="bg-white dark:bg-gray-950 rounded-2xl shadow-lg p-6 mb-6 border border-gray-200/50 dark:border-gray-800">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-bold">👥 Participants</h3>
-            <span id="participantCount" class="px-3 py-1 rounded-full bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 text-sm font-bold">0</span>
+        <section class="glass-card panel">
+          <div class="card-heading">
+            <h3>👥 Participants</h3>
+            <span id="participantCount" class="count-badge">0</span>
           </div>
-          <div id="participantList" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4"></div>
-          <div id="noParticipants" class="text-center py-8 text-gray-400">
-            <div class="text-4xl mb-2">⏳</div>
-            <p class="text-sm">En attente de joueurs...</p>
+          <div id="participantList" class="participants-grid"></div>
+          <div id="noParticipants" class="waiting-note">
+            <span aria-hidden="true">⏳</span>
+            <p>En attente de joueurs…</p>
           </div>
-        </div>
+        </section>
 
-        <!-- Actions -->
-        <div class="grid grid-cols-2 gap-4">
-          <button id="launchWheelBtn" class="px-6 py-4 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold text-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-            🚀 Lancer la roue
-          </button>
-          <button id="leaveSessionBtn" class="px-6 py-4 rounded-xl border-2 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 font-semibold transition-all">
-            Quitter
-          </button>
+        <div class="action-grid">
+          <button id="launchWheelBtn" class="btn btn-launch" disabled>🚀 Lancer la roue</button>
+          <button id="leaveSessionBtn" class="btn btn-ghost">Quitter</button>
         </div>
       </div>
     </div>
 
     <!-- Écran Participant -->
     <div id="participantScreen" class="hidden fade-in">
-      <div class="max-w-3xl mx-auto">
-        <!-- Info session -->
-        <div class="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-3xl shadow-2xl p-8 mb-6 text-white text-center">
-          <p class="text-sm opacity-90 mb-2">Vous êtes dans la session</p>
-          <div id="joinedSessionCode" class="text-6xl font-black font-mono tracking-wider mb-3">------</div>
-          <div class="flex items-center justify-center gap-2 text-sm opacity-75">
-            <span>🎯</span>
-            <span id="displayObjective">En attente de l'objectif...</span>
+      <div class="session-shell session-shell-narrow">
+        <section class="code-panel code-panel-blue">
+          <p class="code-label">Tu es dans la session</p>
+          <div id="joinedSessionCode" class="session-code">------</div>
+          <p class="objective-line"><span aria-hidden="true">🎯</span> <span id="displayObjective">En attente de l'objectif…</span></p>
+        </section>
+
+        <section class="glass-card panel">
+          <div class="card-heading">
+            <h3>👥 Participants</h3>
+            <span id="participantCount2" class="count-badge count-badge-blue">0</span>
           </div>
-        </div>
+          <div id="participantList2" class="participants-grid"></div>
+        </section>
 
-        <!-- Participants -->
-        <div class="bg-white dark:bg-gray-950 rounded-2xl shadow-lg p-6 mb-6 border border-gray-200/50 dark:border-gray-800">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-bold">👥 Participants</h3>
-            <span id="participantCount2" class="px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-sm font-bold">0</span>
-          </div>
-          <div id="participantList2" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
-        </div>
+        <section class="waiting-panel">
+          <div class="waiting-emoji" aria-hidden="true">⏳</div>
+          <p>En attente du lancement par le host…</p>
+        </section>
 
-        <!-- Attente -->
-        <div class="bg-yellow-50 dark:bg-yellow-900/20 rounded-2xl p-8 text-center mb-6">
-          <div class="text-5xl mb-3">⏳</div>
-          <p class="text-lg font-semibold text-yellow-800 dark:text-yellow-200">En attente du lancement par le host...</p>
-        </div>
-
-        <!-- Quitter -->
-        <button id="leaveSessionBtn2" class="w-full px-6 py-3 rounded-xl border-2 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 font-semibold transition-all">
-          Quitter la session
-        </button>
+        <button id="leaveSessionBtn2" class="btn btn-ghost btn-full">Quitter la session</button>
       </div>
     </div>
 
   </main>
 
-  <!-- Zone roue (cachée, pour l'animation) -->
-  <div id="wheelContainer" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-purple-900 via-pink-900 to-blue-900 flex items-center justify-center">
-    <div class="text-center">
-      <div class="relative mx-auto max-w-[500px] w-full aspect-square">
-        <canvas id="wheelCanvas" class="w-full h-full"></canvas>
+  <footer class="app-footer">
+    <span>Roue des prénoms</span>
+    <span>Le hasard décide, vous assumez.</span>
+  </footer>
+
+  <!-- Zone roue (plein écran) -->
+  <div id="wheelContainer" class="hidden wheel-overlay">
+    <div class="wheel-stage">
+      <div class="wheel-frame">
+        <canvas id="wheelCanvas"></canvas>
         <div class="wheel-pointer" aria-hidden="true"></div>
       </div>
-      <p class="text-white text-2xl font-bold mt-6 animate-pulse">La roue tourne...</p>
+      <p class="wheel-status">La roue tourne…</p>
     </div>
   </div>
 

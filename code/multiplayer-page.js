@@ -57,8 +57,8 @@ function connectToServer() {
 
   socket.on('connect', () => {
     console.log('✅ Connecté au serveur');
-    connectionStatus.innerHTML = '✅ Connecté au serveur';
-    connectionStatus.className = 'p-3 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 text-sm text-center';
+    connectionStatus.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Connecté au serveur</span>';
+    connectionStatus.className = 'connection-status is-ok';
     // Cacher le lien d'aide si connexion OK
     const helpLink = document.getElementById('helpLink');
     if (helpLink) helpLink.classList.add('hidden');
@@ -66,20 +66,19 @@ function connectToServer() {
 
   socket.on('disconnect', () => {
     console.log('❌ Déconnecté');
-    connectionStatus.innerHTML = '❌ Déconnecté du serveur';
-    connectionStatus.className = 'p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 text-sm text-center';
+    connectionStatus.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Déconnecté du serveur</span>';
+    connectionStatus.className = 'connection-status is-error';
   });
 
   socket.on('connect_error', (err) => {
     console.error('Erreur connexion:', err);
-    connectionStatus.innerHTML = '⚠️ Impossible de se connecter au serveur';
-    connectionStatus.className = 'p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 text-sm text-center';
+    connectionStatus.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Impossible de se connecter au serveur</span>';
+    connectionStatus.className = 'connection-status is-error';
     // Afficher le lien d'aide après 2 secondes
     setTimeout(() => {
       const helpLink = document.getElementById('helpLink');
       if (helpLink) helpLink.classList.remove('hidden');
     }, 2000);
-    connectionStatus.className = 'p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 text-sm text-center';
   });
 
   // === Événements serveur ===
@@ -229,15 +228,14 @@ function updateParticipantLists(participants) {
   const noParticipants = document.getElementById('noParticipants');
   const launchBtn = document.getElementById('launchWheelBtn');
 
-  const html = participants.map(p => `
-    <div class="bg-gradient-to-br from-pink-50 to-purple-50 dark:from-pink-900/20 dark:to-purple-900/20 rounded-lg p-3 border border-pink-200/50 dark:border-pink-800/50">
-      <div class="flex items-center gap-2">
-        ${p.is_host ? '<span class="text-xl">👑</span>' : '<span class="text-xl">🎮</span>'}
-        <div class="flex-1 min-w-0">
-          <p class="font-semibold truncate text-sm">${escapeHtml(p.name)}</p>
-          ${p.is_host ? '<p class="text-xs text-pink-600 dark:text-pink-400">Host</p>' : ''}
-        </div>
-      </div>
+  const avatarColors = ['#ec4899', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16'];
+  const html = participants.map((p, i) => `
+    <div class="participant-chip">
+      <span class="participant-avatar" style="background:${avatarColors[i % avatarColors.length]}">${escapeHtml((p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
+      <span class="min-w-0">
+        <span class="participant-name">${escapeHtml(p.name)}</span>
+        <span class="participant-role">${p.is_host ? '👑 Host' : 'Joueur'}</span>
+      </span>
     </div>
   `).join('');
 
@@ -329,18 +327,14 @@ function showWheel(participants, objective, winnerIndex) {
 
   // Reconstruire l'overlay à chaque lancer : canvas neuf, objectif affiché.
   wheelContainer.innerHTML = `
-    <div class="absolute top-4 left-4 z-50">
-      <button id="backFromWheelBtn" class="px-4 py-2 rounded-lg bg-white/90 text-gray-800 font-semibold shadow hover:shadow-md transition">
-        ⬅️ Retour
-      </button>
-    </div>
-    <div class="text-center w-full px-4">
-      ${objective ? `<p class="text-white/90 text-xl font-bold mb-4">🎯 ${escapeHtml(objective)}</p>` : ''}
-      <div class="relative mx-auto max-w-[500px] w-full aspect-square">
-        <canvas id="wheelCanvas" class="w-full h-full"></canvas>
+    <button id="backFromWheelBtn" class="wheel-back">⬅️ Retour</button>
+    <div class="wheel-stage">
+      ${objective ? `<p class="wheel-objective">🎯 ${escapeHtml(objective)}</p>` : ''}
+      <div class="wheel-frame">
+        <canvas id="wheelCanvas"></canvas>
         <div class="wheel-pointer" aria-hidden="true"></div>
       </div>
-      <p class="text-white text-2xl font-bold mt-6 animate-pulse">La roue tourne...</p>
+      <p class="wheel-status">La roue tourne…</p>
     </div>
   `;
 
@@ -516,17 +510,11 @@ function showFinalNameOverlay(winnerName, isWinner) {
   if (!wheelContainer) return;
   wheelContainer.classList.remove('hidden');
   wheelContainer.innerHTML = `
-    <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-900 via-pink-900 to-blue-900">
-      <div class="text-center p-6">
-        <div class="text-8xl mb-6">${isWinner ? '😱' : '🎉'}</div>
-        <h2 class="text-5xl font-extrabold text-white mb-2">${isWinner ? "C'est toi !" : 'Le perdant est'}</h2>
-        <p class="text-6xl font-black text-yellow-300 mb-8">${escapeHtml(winnerName)}</p>
-        <div class="flex items-center justify-center gap-3">
-          <button id="replayBtnFinal" class="px-8 py-4 bg-white text-purple-600 rounded-xl font-bold text-xl hover:scale-105 transition-transform shadow-2xl">
-            Rejouer
-          </button>
-        </div>
-      </div>
+    <div class="result-card">
+      <div class="result-emoji">${isWinner ? '😱' : '🎉'}</div>
+      <h2 class="result-title">${isWinner ? "C'est toi !" : 'Le perdant est'}</h2>
+      <p class="result-name">${escapeHtml(winnerName)}</p>
+      <button id="replayBtnFinal" class="btn btn-white">Rejouer</button>
     </div>
   `;
 
@@ -729,18 +717,16 @@ socket?.on?.('active_sessions', (payload) => {
   emptyEl.style.display = 'none';
   listEl.innerHTML = sessions.map(s => {
     const count = s.participants_count || 0;
-    const spinning = s.spinning ? '<span class="ml-2 text-yellow-500">(en cours)</span>' : '';
-    const objective = s.objective ? `<div class=\"text-xs text-gray-500 mt-1 truncate\">🎯 ${escapeHtml(s.objective)}</div>` : '';
+    const spinning = s.spinning ? '<span class="session-live"> · en cours</span>' : '';
+    const objective = s.objective ? `<div class="session-card-meta">🎯 ${escapeHtml(s.objective)}</div>` : '';
     return `
-      <div class=\"border rounded-xl p-4 bg-gradient-to-br from-gray-50 to-white dark:from-gray-900 dark:to-gray-950\">
-        <div class=\"flex items-center justify-between\">
-          <div>
-            <div class=\"font-semibold\">👑 ${escapeHtml(s.host_name || 'Host')}${spinning}</div>
-            ${objective}
-            <div class=\"text-xs text-gray-500 mt-1\">👥 ${count} joueur(s)</div>
-          </div>
-          <button data-code=\"${s.code}\" class=\"joinWithoutCodeBtn px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold\">Rejoindre</button>
+      <div class="session-card">
+        <div class="min-w-0">
+          <div class="session-card-host">👑 ${escapeHtml(s.host_name || 'Host')}${spinning}</div>
+          ${objective}
+          <div class="session-card-meta">👥 ${count} joueur(s)</div>
         </div>
+        <button data-code="${s.code}" class="joinWithoutCodeBtn btn btn-blue btn-small">Rejoindre</button>
       </div>
     `;
   }).join('');
